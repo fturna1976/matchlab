@@ -79,6 +79,25 @@ button{font:inherit;cursor:pointer}
 .alertbar b{font-weight:700}.alertbar button{border:0;background:#0d1a13;color:#ffe14a;border-radius:999px;padding:4px 10px;font-weight:600;margin:4px 6px 0 0;min-height:30px}
 .alertbar .al{display:block;width:100%;text-align:left;background:none;color:#0d1a13;padding:2px 0;margin:0;font-weight:500;min-height:0}
 .chip .chg{color:#a3361f;font-weight:700}
+.pred{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.pred .ph{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px;color:var(--mute)}
+.pred .ph b{color:var(--ink);font-size:15px}
+.pred .w3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.pred .w3 div{border-radius:10px;padding:6px 4px;text-align:center;background:var(--bg)}
+.pred .w3 div.top{background:var(--turf);color:#fff}
+.pred .w3 b{display:block;font:700 24px/1.05 "Barlow Condensed",sans-serif}
+.pred .w3 small{font-size:12px;opacity:.85;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pred .kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pred .kv div{background:var(--bg);border-radius:10px;padding:5px 4px;text-align:center}
+.pred .kv b{display:block;font:700 18px/1.1 "Barlow Condensed",sans-serif}
+.pred .kv small{font-size:11.5px;color:var(--mute);display:block}
+.pred .hint{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.35}
+.hid{display:none!important}
+#infoDlg .tabs{display:flex;gap:6px;margin:10px 0 2px}
+#infoDlg .tabs button{flex:1;border:1px solid var(--line);background:var(--panel);border-radius:999px;min-height:38px;font-weight:600;color:var(--ink)}
+#infoDlg .tabs button[aria-pressed=true]{background:var(--turf);color:#fff;border-color:var(--turf)}
+#infoBody .use li{margin:0 0 8px;font-size:15px;line-height:1.45}
+#infoBody .use{padding-left:20px;margin:10px 0 0}
 #infoDlg{border:0;border-radius:18px;padding:0;max-width:min(560px,94vw);max-height:86vh;color:var(--ink);background:var(--bg);box-shadow:0 20px 60px rgba(0,0,0,.45)}
 #infoDlg::backdrop{background:rgba(5,10,20,.6)}
 #infoDlg .x{position:sticky;top:8px;float:right;margin:8px 8px 0 0;width:36px;height:36px;border-radius:50%;border:0;background:var(--panel);font-size:16px;z-index:2}
@@ -272,6 +291,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
     <p class="legend">Aynı saatteki maçlar aynı anda oynanır, tablo her golde yeniden sıralanır. Bir maça dokununca tek maç ekranı açılır.</p>
   </section>
   <section id="one" aria-label="Canlı maç ve kadrolar">
+    <div class="pred" id="pred"></div>
     <div class="head">
       <div class="board">
         <div class="b1"><div class="t" id="bH"></div><div><div class="sc num" id="bS">0 – 0</div><span class="clock num" id="bM"></span></div><div class="t r" id="bA"></div></div>
@@ -283,7 +303,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
       <div class="tl"><div class="tlbar" id="tl"><div class="ax"></div><div class="pr" id="tlp"></div></div><div class="tll"><span>1'</span><span>İY</span><span>MS</span></div></div>
       <div class="mini" id="mini"></div>
       <div class="liverow hl2">
-      <button class="btn go" id="live"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg><span>Maçı oynat</span></button>
+      <button class="btn go" id="live"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg><span>Maçı izle</span></button>
       <button class="btn ghost" id="skip" disabled>Sona atla</button>
       <select id="sp" aria-label="Oynatma hızı"><option value="70">Hızlı</option><option value="180" selected>Normal</option><option value="400">Yavaş</option></select>
     </div>
@@ -417,14 +437,14 @@ body.night .ltw{max-height:none}
     <h2 id="title"></h2>
     <p class="note" id="note"></p>
     <div class="big" id="big"></div>
-    <button class="btn" id="run">Toplu simülasyon</button>
-    <div class="prog" aria-hidden="true"><i id="pg"></i></div>
-    <div class="ctl">
+    <button class="btn hid" id="run">Toplu simülasyon</button>
+    <div class="prog hid" aria-hidden="true"><i id="pg"></i></div>
+    <div class="ctl hid">
       <label for="n">Simülasyon sayısı <select id="n"><option>10000</option><option selected>25000</option><option>50000</option><option>100000</option></select></label>
       <label for="gs">Skor durumu etkisi <span class="num" id="gsv">0.2×</span><input type="range" id="gs" min="0" max="2" step="0.1" value="0.2"></label>
       <label for="rr">Kart sertliği <span class="num" id="rrv">1.0×</span><input type="range" id="rr" min="0" max="3" step="0.1" value="1"></label>
     </div>
-    <button class="btn ghost" id="copy" style="margin-top:12px" disabled>Son maçı kopyala</button>
+    <button class="btn ghost hid" id="copy" style="margin-top:12px" disabled>Son maçı kopyala</button>
     </div>
   </section>
 </div></main>
@@ -470,19 +490,14 @@ body.night .ltw{max-height:none}
 .tbl .sm{display:none}
 .meth{margin-top:18px;font-size:15px;color:var(--mute);max-width:80ch}
 .meth summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:44px;display:flex;align-items:center}
-@media(max-width:600px){.tbl{font-size:13px}.tbl th,.tbl td{padding:6px 4px}.tbl .lg{display:none}.tbl .sm{display:inline}}
+.tbl td.best{font-weight:700;color:var(--turf)}
+@media(max-width:600px){.tbl{font-size:13px}.tbl th,.tbl td{padding:6px 3px}.tbl .lg{display:none}.tbl .sm{display:inline}.tbl .iy{display:none}}
 </style>
 <section class="band all" aria-label="Tüm maçlar"><div class="wrap">
   <h2 id="allTitle">Gecenin tüm maçları</h2>
-  <p class="sub">Maç başına 100.000 simülasyon. Bir satıra dokununca o maç açılır.</p>
+  <p class="sub">Her maç 50.000 kez simüle edildi; rakamlar yüzde. Satıra dokununca o maç açılır.</p>
   <div class="scroll"><table class="tbl" id="allT"><thead><tr><th>Maç</th><th>1</th><th>X</th><th>2</th><th>İY</th><th>MS tahmin</th><th>2.5Ü</th><th>KG</th></tr></thead><tbody></tbody></table></div>
-  <details class="meth"><summary>Model nasıl çalışıyor?</summary>
-    <p><b>Veri (her gün otomatik):</b> API-Football'dan fikstür, puan durumu, bahis oranları, sakat/cezalı listesi, gol krallığı ve her takımın son Avrupa maçındaki 11'i; ClubElo'dan bütün kulüplerin güncel Elo puanı. Maç günü sabah tahmin hazırlanır, resmî 11'ler açıklanınca (maçtan ~1 saat önce) yeniden hesaplanır, maç bitince sonuç işlenir ve tahmin puanlanır.</p>
-    <p><b>Beklenen gol (λ):</b> İki kaynağın harmanı. (1) Bahis piyasası: bahisçilerin 1X2 ve 2,5 alt/üst oranlarından marj "güç yöntemiyle" temizlenir, bahisçiler arası medyan alınır, Dixon-Coles modeliyle λ'ya çevrilir. (2) Elo: iki takımın Elo farkından beklenen sonuç, aynı toplam gol düzeyinde λ'ya çevrilir. Başlangıç ağırlığı %70 piyasa, %30 Elo; 40 maç birikince ağırlık geçmiş sonuçlara göre otomatik ayarlanır.</p>
-    <p><b>Kadro etkisi:</b> Her oyuncunun puanı takım seviyesi (Elo) ile kendi son Avrupa maçlarındaki reytingi, gol/asist/şut ve gol krallığından gelir. Simülasyon, muhtemel 11 ile λ'yı tutturacak şekilde ayarlanır; resmî 11 farklıysa (yıldız yedekte, sakat oynamıyor) beklenen gol oyuncu puanlarına göre kayar.</p>
-    <p><b>Maç motoru:</b> Maç dakika dakika oynanır: şut olasılığı, şut başı xG, bitiricilik ve kaleci, skor durumu (geride olan baskı yapar), kırmızı kart, penaltı, değişiklik ve yorgunluk. Her maç 50.000 kez simüle edilir. Gecenin bütün maçları birlikte 10.000 kez oynatılarak "maçın önemi" ve gece sonu sıralama ihtimalleri çıkarılır.</p>
-    <p><b>Başarı:</b> Her tahmin maçtan önce kaydedilir; sonuçtan sonra RPS, log-loss ve isabet oranlarıyla bahis piyasası ve Elo ile karşılaştırılır (Başarı karnesi). Referans alınan yaklaşımlar: Opta süper bilgisayarı (binlerce simülasyon), FiveThirtyEight SPI (takım + kadro bazlı güç), ClubElo ve bahis oranlarını modelle birleştiren akademik çalışmalar.</p>
-  </details>
+  <p class="sub" style="margin-top:12px">Modelin nasıl çalıştığı ve nasıl kullanılacağı: üstteki <b>i</b> düğmesi.</p>
 </div></section>
 
 <script src="engine.js"></script>
@@ -697,7 +712,7 @@ function render() {
   $('bA').innerHTML = `${esc(m.away.name)}<span class="sw" style="background:var(--away);margin-left:6px"></span>`;
   $('title').textContent = `${m.home.name} – ${m.away.name}`;
   $('note').textContent = (m.result ? `Gerçek sonuç: ${m.result}. ` : '') + m.note;
-  resetBoard(); drawPitch(); stakes(); if (TB.BASE[m.tkey]) scrollLT(preRank(m.tkey)[m.home.short]);
+  resetBoard(); drawPitch(); stakes(); predCard(); if (TB.BASE[m.tkey]) scrollLT(preRank(m.tkey)[m.home.short]);
   $('absent').innerHTML = [m.home, m.away].map((t, s) => `<div><b>${esc(t.short)} eksikleri:</b> ${t.out.length ? t.out.map(esc).join(', ') : 'yok'}<br><b>Yedekler:</b> ${t.bench.map((b) => esc(b.n) + (st.off[s][b.n] ? ' (yok)' : b.p != null && b.p < 1 ? ` (%${Math.round(b.p * 100)})` : '')).join(', ')}</div>`).join('');
   showResults(st.R);
 }
@@ -740,14 +755,23 @@ function showResults(R) {
   <div class="card"><h3>Gollerin dakikası</h3>${bars(d.timing.map((v, i) => [mins[i], v]), d.timing.indexOf(Math.max(...d.timing)))}</div>`;
 }
 
+function predCard() {
+  const m = MS[cur], r = preRow(m); if (!r) { $('pred').innerHTML = ''; return; }
+  const p0 = (x) => '%' + Math.round(100 * x), mx = Math.max(...r.w), hwi = r.hw.indexOf(Math.max(...r.hw));
+  const w = [[m.home.name, r.w[0]], ['Beraberlik', r.w[1]], [m.away.name, r.w[2]]];
+  $('pred').innerHTML = `<div class="ph"><b>Modelin tahmini</b><span>50.000 simülasyon${m.lineup === 'resmi' ? ' · resmî 11' : ''}</span></div>
+    <div class="w3">${w.map(([k, v]) => `<div class="${v === mx ? 'top' : ''}"><b class="num">${p0(v)}</b><small>${esc(k)}</small></div>`).join('')}</div>
+    <div class="kv"><div><b class="num">${esc(r.ft.slice(0, 2).map((x) => x[0]).join(' · '))}</b><small>en olası skor</small></div><div><b>${['1', 'X', '2'][hwi]} <span class="num" style="font-size:14px">${p0(r.hw[hwi])}</span></b><small>ilk yarı</small></div><div><b class="num">${p0(r.o25)}</b><small>2,5 üst</small></div><div><b class="num">${p0(r.btts)}</b><small>karşılıklı gol</small></div></div>
+    <p class="hint">Asıl tahmin bu kart. Aşağıdaki <b>Maçı izle</b>, bu olasılıklardan rastgele tek bir maç oynatır; her izleme farklı biter.</p>`;
+}
 function allTable() {
-  const day = MS[cur].day, hasRes = MS.some((m) => m.day === day && m.result);
-  $('allT').querySelector('thead').innerHTML = `<tr><th>Maç</th>${hasRes ? '<th>Sonuç</th>' : ''}<th>1</th><th>X</th><th>2</th><th>İY</th><th>MS tahmin</th><th>2.5Ü</th><th>KG</th></tr>`;
-  $('allTitle').textContent = `${day} maçları`;
+  const day = MS[cur].day, hasRes = MS.some((m) => m.day === day && m.result), p0 = (x) => Math.round(100 * x);
+  $('allT').querySelector('thead').innerHTML = `<tr><th>Maç</th>${hasRes ? '<th>Sonuç</th>' : ''}<th class="n">1</th><th class="n">X</th><th class="n">2</th><th class="iy">İY</th><th>Skor</th><th class="n">Ü2,5</th><th class="n">KG</th></tr>`;
+  $('allTitle').textContent = `${day} · bütün maçların tahmini`;
   $('allT').querySelector('tbody').innerHTML = MS.map((m, i) => {
     if (m.day !== day) return '';
-    const r = preRow(m);
-    return `<tr data-i="${i}"><td><span class="lg">${esc(m.time)} ${esc(m.home.name)} – ${esc(m.away.name)}</span><span class="sm num">${esc(m.home.short)}–${esc(m.away.short)}</span></td>${hasRes ? `<td class="num"><b>${esc((m.result || '').replace('(İY ', '(').trim())}</b></td>` : ''}<td class="n num">${pc(r.w[0])}</td><td class="n num">${pc(r.w[1])}</td><td class="n num">${pc(r.w[2])}</td><td class="num">${esc(pickHT(r.ht, r.hw))}</td><td class="num">${esc(pickFT(r.ft, r.w))}</td><td class="n num">${pc(r.o25)}</td><td class="n num">${pc(r.btts)}</td></tr>`;
+    const r = preRow(m), mx = Math.max(...r.w), c = (x) => (x === mx ? ' class="n num best"' : ' class="n num"');
+    return `<tr data-i="${i}"><td><span class="lg">${esc(m.time)} ${esc(m.home.name)} – ${esc(m.away.name)}</span><span class="sm num">${esc(m.home.short)}–${esc(m.away.short)}</span></td>${hasRes ? `<td class="num"><b>${esc((m.result || '').split(' ')[0])}</b></td>` : ''}<td${c(r.w[0])}>${p0(r.w[0])}</td><td${c(r.w[1])}>${p0(r.w[1])}</td><td${c(r.w[2])}>${p0(r.w[2])}</td><td class="num iy">${esc(pickHT(r.ht, r.hw))}</td><td class="num">${esc((r.ft[0] || [''])[0])}</td><td class="n num">${p0(r.o25)}</td><td class="n num">${p0(r.btts)}</td></tr>`;
   }).join('');
 }
 
@@ -781,7 +805,7 @@ function runBatch() {
 /* ---------- canlı maç ---------- */
 function setLiveBtn(mode) {
   const ic = { play: '<path d="M4 2l10 6-10 6z"/>', pause: '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' };
-  const txt = { play: 'Maçı oynat', pause: 'Duraklat', resume: 'Devam et', again: 'Yeniden oynat' }[mode];
+  const txt = { play: 'Maçı izle', pause: 'Duraklat', resume: 'Devam et', again: 'Yeni bir maç izle' }[mode];
   $('live').innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${mode === 'pause' ? ic.pause : ic.play}</svg><span>${txt}</span>`;
 }
 function stopLive() { if (live) { clearTimeout(live.timer); live = null; } setLiveBtn('play'); $('skip').disabled = true; }
@@ -803,7 +827,7 @@ function runLive() {
   if (busy) return;
   if (live && !live.done) { if (live.paused) { live.paused = false; setLiveBtn('pause'); tick(); } else { live.paused = true; clearTimeout(live.timer); setLiveBtn('resume'); } return; }
   stopLive(); resetBoard(); drawPitch();
-  scrollToEl($('one'));
+  scrollToEl(document.querySelector('#one .head'));
   if (window.ML_SFX) ML_SFX.whistle(1);
   const m = MS[cur], o = opts();
   o.r = S.mulberry32((Math.random() * 1e9) | 0); o.rec = true;

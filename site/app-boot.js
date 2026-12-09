@@ -94,19 +94,29 @@
   function info() {
     const L = (PERF && PERF.learn) || {}, T = L.tuning, PI = L.pi, M = PERF && PERF.total && PERF.total.model;
     const pct = (x) => (x == null ? '–' : '%' + Math.round(100 * x));
-    const w = T && T.blend ? Object.entries(T.blend).map(([k, v]) => `${{ market: 'piyasa', form: 'form', pi: 'pi-rating', elo: 'Elo' }[k] || k} ${pct(v)}`).join(' · ') : 'piyasa %60 · form %15 · pi-rating %15 · Elo %10 (başlangıç)';
-    $('infoBody').innerHTML = `<div class="ih"><img src="${document.querySelector('.top h1 img').src}" alt=""><div><h2 id="infoT">MatchLab</h2><p class="tag">Kendini her maçtan sonra geliştiren maç simülatörü</p></div></div>
-      <div class="kp"><div><b>50.000</b><small>simülasyon / maç</small></div><div><b>4</b><small>bağımsız veri kaynağı</small></div><div><b>Her gece</b><small>kendi kendine öğrenir</small></div></div>
+    const w = T && T.blend ? Object.entries(T.blend).map(([k, v]) => `${{ market: 'piyasa', form: 'form', pi: 'takım gücü', elo: 'Elo' }[k] || k} ${pct(v)}`).join(' · ') : 'piyasa %60 · form %15 · takım gücü %15 (başlangıç)';
+    const how = `<div class="ih"><img src="${document.querySelector('.top h1 img').src}" alt=""><div><h2 id="infoT">MatchLab</h2><p class="tag">Kendini her maçtan sonra geliştiren maç simülatörü</p></div></div>
+      <div class="tabs"><button data-t="use" aria-pressed="true">Nasıl kullanılır</button><button data-t="how" aria-pressed="false">Nasıl çalışır</button></div><div id="infoTab"></div>`;
+    const USE = `<ol class="use">
+      <li><b>Hiçbir ayar yok.</b> Ana ekrana bir kez eklemen yeter; uygulama ve veriler her gün kendiliğinden güncellenir.</li>
+      <li><b>Üstteki kısaltmalar</b> günün maçları. Birine dokun, o maç açılır. <b>✓11</b>: resmî kadro işlendi. <b>⚠</b>: resmî 11 sonrası tahmin belirgin değişti (sarı şerit de çıkar).</li>
+      <li><b>"Modelin tahmini" kartı</b> asıl sonuçtur: 1-X-2, en olası skor, ilk yarı, 2,5 üst ve karşılıklı gol olasılıkları.</li>
+      <li><b>Maçı izle</b>: olası bir maçı dakika dakika canlı izlersin; skor, lig sırası ve puan tablosu anlık değişir. Her izleme farklı biter, tahmin değildir.</li>
+      <li><b>Tek maç / Tüm maçlar</b>: "Tüm maçlar"da günün bütün maçları aynı anda oynar, puan tablosu canlı kayar.</li>
+      <li><b>Sahadaki oyuncuya dokunursan</b> onu kadrodan çıkarırsın (ör. son dakika sakatlık haberi); izleme buna göre oynar.</li>
+      <li><b>Aşağı kaydır</b>: maçın önemi, puan durumu, bütün maçların tablosu ve en altta <b>Başarı karnesi</b>.</li></ol>`;
+    const HOW = `<div class="kp"><div><b>50.000</b><small>simülasyon / maç</small></div><div><b>4</b><small>bağımsız veri kaynağı</small></div><div><b>Her gece</b><small>kendi kendine öğrenir</small></div></div>
       <h3><span>1</span>Veri, otomatik</h3><p>Her sabah fikstür, bahis oranları, kadrolar, oyuncu istatistikleri ve puan durumu çekilir. Resmî 11'ler maçtan ~1 saat önce, sonuçlar maç bitince işlenir. Elle hiçbir şey girilmez.</p>
-      <h3><span>2</span>Dört görüşün harmanı</h3><p>Bahis piyasası (marjı temizlenmiş), sezon formu, kendi öğrenen <b>pi-rating</b> takım gücü ve Elo ayrı ayrı beklenen gol hesaplar; hepsi tek tahminde birleşir. Tek kaynağa güvenmek yerine "bilgelik ortalaması" alınır.</p>
-      <h3><span>3</span>Dakika dakika maç</h3><p>Her maç 50.000 kez oynatılır: oyuncu gücü, şut ve xG, kaleci, skor durumu (geride olan baskı kurar), kart, penaltı, değişiklik, yorgunluk. Kesin skor, ilk yarı ve 2,5 üst olasılıkları buradan gelir.</p>
-      <h3><span>4</span>Kendi kendine öğrenme</h3><p>Her maçtan sonra üç şey güncellenir: <b>takım güçleri</b> (beklenen ile gerçek gol farkı kadar düzeltilir), <b>kaynak ağırlıkları</b> (geçmişte hangisi daha isabetliyse onun sözü artar) ve <b>kalibrasyon</b> (genel gol düzeyi ve iç saha avantajı). Ani savrulmayı önlemek için değişiklikler kademeli yapılır.</p>
-      <h3><span>5</span>Dürüst karne</h3><p>Her tahmin maçtan önce kilitlenir ve sonuçla puanlanır. Ölçüt, yenmesi en zor rakip olan bahis piyasası. Başarı karnesi sayfanın en altında.</p>
-      <div class="learn">Öğrenme durumu: <b>${T ? T.n + ' maçtan ders çıkarıldı' : 'ilk maçlar bekleniyor'}</b>${PI && PI.n ? ` · pi-rating <b>${PI.n}</b> Avrupa maçı, ${PI.teams} takım` : ''}<br>Güncel ağırlıklar: ${w}${T ? `<br>Gol düzeyi ×${T.goalMult} · iç saha ×${T.homeMult}` : ''}${M && M.n ? `<br>Şimdiye kadar ${M.n} maç · favori isabeti ${pct(M.hit)}` : ''}</div>
-      ${'Notification' in window && Notification.permission !== 'granted' ? '<p><button id="notifBtn" style="border:0;border-radius:999px;background:var(--turf);color:#fff;padding:8px 14px;font-weight:600;margin-top:10px">🔔 Tahmin değişince bildirim gönder</button></p>' : ''}
-      <p class="foot">Tahminler olasılıktır, kesinlik değildir. %60 favori, on maçın dördünde kazanamaz.</p>`;
+      <h3><span>2</span>Dört görüşün harmanı</h3><p>Bahis piyasası (marjı temizlenmiş), sezon formu, kendi öğrenen <b>takım gücü</b> (2.000+ lig ve Avrupa maçından) ve Elo ayrı ayrı beklenen gol hesaplar; hepsi tek tahminde birleşir.</p>
+      <h3><span>3</span>Dakika dakika maç</h3><p>Her maç 50.000 kez oynatılır: oyuncu gücü, şut ve xG, kaleci, skor durumu, kart, penaltı, değişiklik, yorgunluk. Olasılıklar bu 50.000 maçın sayımıdır.</p>
+      <h3><span>4</span>Kendi kendine öğrenme</h3><p>Her maçtan sonra <b>takım güçleri</b> düzeltilir, <b>kaynak ağırlıkları</b> geçmiş isabete göre ayarlanır, <b>gol düzeyi ve iç saha avantajı</b> kalibre edilir. Değişiklikler kademeli yapılır.</p>
+      <h3><span>5</span>Dürüst karne</h3><p>Her tahmin maçtan önce kilitlenir ve sonuçla puanlanır; ölçüt bahis piyasasıdır.</p>
+      <div class="learn">Öğrenme durumu: <b>${T ? T.n + ' maçtan ders çıkarıldı' : 'ilk sonuçlar bekleniyor'}</b>${PI && PI.n ? ` · takım gücü <b>${PI.n}</b> maçtan, ${PI.teams} takım` : ''}<br>Güncel ağırlıklar: ${w}${T ? `<br>Gol düzeyi ×${T.goalMult} · iç saha ×${T.homeMult}` : ''}${M && M.n ? `<br>Şimdiye kadar ${M.n} maç · favori isabeti ${pct(M.hit)}` : ''}</div>`;
+    $('infoBody').innerHTML = how + '<p class="foot">Tahminler olasılıktır, kesinlik değildir. %60 favori, on maçın dördünde kazanamaz.</p>';
+    const tab = (t) => { $('infoTab').innerHTML = t === 'use' ? USE : HOW; $('infoBody').querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === t))); };
+    $('infoBody').querySelector('.tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) tab(b.dataset.t); };
+    tab('use');
     $('infoDlg').showModal();
-    const nb = $('notifBtn'); if (nb) nb.onclick = () => Notification.requestPermission().then((r) => { nb.textContent = r === 'granted' ? '✓ Bildirimler açık (uygulama açıkken)' : 'Bildirim izni verilmedi'; });
   }
   function wireUi() {
     $('infoBtn').addEventListener('click', info);
