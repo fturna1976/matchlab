@@ -1,0 +1,103 @@
+// MatchLab: veriyi GitHub "data" dalından okur (site yeniden yayınlanmadan güncellenir), uygulamayı başlatır
+(function () {
+  const REPO = 'fturna1976/matchlab';
+  const SRC = location.search.includes('data=local') ? ['data/'] :
+    [`https://raw.githubusercontent.com/${REPO}/data/`, `https://cdn.jsdelivr.net/gh/${REPO}@data/`];
+  const bust = () => 't=' + Math.floor(Date.now() / 60000);
+  async function getJSON(p) {
+    if (window.ML_SNAPSHOT && window.ML_SNAPSHOT[p]) return window.ML_SNAPSHOT[p];
+    let err;
+    for (const b of SRC) {
+      try { const r = await fetch(b + p + (b.includes('jsdelivr') ? '' : '?' + bust()), { cache: 'no-store' }); if (r.ok) return await r.json(); err = new Error(r.status + ' ' + p); }
+      catch (e) { err = e; }
+    }
+    throw err;
+  }
+  const TR_D = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', weekday: 'short', timeZone: 'Europe/Istanbul' });
+  const todayStr = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
+  const addD = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  function label(date) {
+    const t = todayStr();
+    if (date === t) return 'Bugün'; if (date === addD(t, -1)) return 'Dün'; if (date === addD(t, 1)) return 'Yarın';
+    return TR_D.format(new Date(date + 'T12:00:00Z'));
+  }
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const pc = (x) => (x == null ? '–' : '%' + (100 * x).toFixed(1).replace('.', ','));
+
+  function prepare(days) {
+    const MS = [], PRE = { K: {}, results: [] }, BASES = {}, IMPS = {}, DAYS = [];
+    for (const d of days.sort((a, b) => (a.date < b.date ? -1 : 1))) {
+      if (!d.matches || !d.matches.length) continue;
+      const lab = label(d.date); DAYS.push(lab);
+      for (const L of d.leagues || []) {
+        const ms = d.matches.filter((m) => m.league === L.code); if (!ms.length) continue;
+        const key = lab + '|' + L.code, idToShort = {};
+        ms.forEach((m) => { idToShort[m.home.code] = m.home.short; idToShort[m.away.code] = m.away.short; });
+        let rows = (d.tables && d.tables[L.code]) || [];
+        if (!rows.length) rows = ms.flatMap((m) => [m.home, m.away]).map((t) => ({ c: t.code, n: t.name, o: 0, w: 0, d: 0, l: 0, gd: 0, gf: 0, p: 0 }));
+        BASES[key] = window.ML_TABLE.rank(rows.map((r) => ({ ...r, c: idToShort[r.c] || r.c })));
+        const imp = (d.importance && d.importance[L.code]) || {};
+        IMPS[key] = Object.fromEntries(Object.entries(imp).map(([c, v]) => [idToShort[c] || c, v]));
+        for (const m of ms) {
+          const R = d.results[m.id]; if (!R) continue;
+          m.day = lab; m.tkey = key; m.lgName = L.name; m.lgShort = L.short;
+          m.home.code = m.home.short; m.away.code = m.away.short;
+          if (m.result && m.result.ft && m.result.ft[0] != null) { m.res = m.result.ft; m.result = `${m.res.join('-')}${m.result.ht ? ` (İY ${m.result.ht.join('-')})` : ''}`; } else m.result = null;
+          m.note = (m.lineup === 'resmi' ? 'Resmî 11 işlendi. ' : m.lineup === 'muhtemel' ? 'Kadro: son Avrupa maçının 11\'i (muhtemel), sakat/cezalılar düşüldü. ' : '') + (m.note || '');
+          PRE.K[m.id] = R.K; PRE.results.push({ id: m.id, ...R }); MS.push(m);
+        }
+      }
+    }
+    return { MS, PRE, BASES, IMPS, DAYS };
+  }
+
+  function perf(P) {
+    if (!P || !P.total || !P.total.model || !P.total.model.n) {
+      $('perf').hidden = false; $('perf').querySelectorAll('h3,.sub+.cal,.cal,.calx,.scroll,h3+.sub').forEach((e) => { e.hidden = true; }); $('perfSub').hidden = false; $('perfSub').textContent = 'Henüz sonuçlanan maç yok. İlk maç gecesinden sonra model, bahis piyasasıyla karşılaştırılarak burada puanlanır.'; return;
+    }
+    $('perf').hidden = false;
+    const M = P.total.model, K = P.total.market || {}, E = P.total.elo || {};
+    $('perfSub').textContent = `${M.n} maç · son güncelleme ${new Date(P.updated).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })}. Karşılaştırma: bahis piyasasının marjı temizlenmiş olasılıkları (piyasa, yenmesi en zor ölçüt).`;
+    const cmp = (a, b, low) => (a == null || b == null ? '' : `<span class="vs">piyasa ${typeof b === 'number' && b < 1.5 && !low ? pc(b) : b.toFixed ? b.toFixed(3).replace('.', ',') : b} · </span><span class="${(low ? a <= b : a >= b) ? 'better' : 'worse'}">${(low ? a <= b : a >= b) ? 'iyi' : 'geride'}</span>`);
+    $('perfK').innerHTML = [
+      ['Favori tuttu (1X2)', pc(M.hit), cmp(M.hit, K.hit)],
+      ['RPS (düşük iyi)', M.rps != null ? M.rps.toFixed(3).replace('.', ',') : '–', cmp(M.rps, K.rps, true)],
+      ['Kesin skor (1. tahmin)', pc(M.exact), ''],
+      ['Kesin skor (ilk 3)', pc(M.top3), ''],
+      ['2.5 Üst/Alt doğru', pc(M.o25hit), ''],
+      ['İlk yarı sonucu doğru', pc(M.htHit), ''],
+    ].map(([k, v, c]) => `<div><small>${k}</small><b class="num">${v}</b>${c ? `<small>${c}</small>` : ''}</div>`).join('');
+    const cal = P.calib || [];
+    $('cal').innerHTML = cal.map((b) => (b ? `<div style="height:${Math.max(2, 100 * b.y)}%" title="${b.n} olasılık · gerçekleşme ${pc(b.y)}"><i style="bottom:${100 * b.p}%;position:absolute"></i></div>` : '<div style="height:0"></div>')).join('');
+    $('cal').querySelectorAll('i').forEach((i) => { const h = parseFloat(i.style.bottom); i.style.bottom = ''; i.style.top = `calc(${100 - h}% - ${100 - parseFloat(i.parentElement.style.height)}%)`; });
+    $('calx').innerHTML = cal.map((_, i) => `<span>%${i * 10}–${i * 10 + 10}</span>`).join('');
+    $('perfT').querySelector('tbody').innerHTML = (P.rows || []).slice(0, 40).map((r) => `<tr><td class="num">${esc(r.date.slice(5))}</td><td>${esc(r.match)}</td><td class="num"><b>${esc(r.ft)}</b>${r.ht ? ` (İY ${esc(r.ht)})` : ''}</td><td class="num">${r.model ? pc(r.model.p) + (r.model.hit ? ' ✓' : '') : '–'}</td><td class="num">${r.market ? pc(r.market.p) + (r.market.hit ? ' ✓' : '') : '–'}</td><td>${r.model && r.model.exact ? '✓' : r.model && r.model.top3 ? 'ilk 3' : '–'}</td></tr>`).join('');
+  }
+
+  function upcoming(list) {
+    if (!list || !list.length) return;
+    $('upc').hidden = false;
+    $('upl').innerHTML = list.slice(0, 24).map((f) => `<li><span class="num">${esc(label(f.date))} ${esc(f.time)}</span><span class="lg">${f.league === 'UCL' ? 'ŞL' : 'AL'}</span><span>${esc(f.home.name)} – ${esc(f.away.name)}</span></li>`).join('');
+  }
+
+  async function boot() {
+    try {
+      const idx = await getJSON('index.json');
+      const dates = (idx.days || []).filter((d) => d.n > 0).slice(0, 3).map((d) => d.date);
+      const days = (await Promise.all(dates.map((d) => getJSON(`days/${d}.json`).catch(() => null)))).filter(Boolean);
+      const D = prepare(days);
+      const t = todayStr(), todayN = (idx.days || []).find((d) => d.date === t);
+      const upd = idx.updated ? new Date(idx.updated).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      $('sub').textContent = `Şampiyonlar Ligi ve Avrupa Ligi · veri güncellemesi ${upd}`;
+      if (!todayN || !todayN.n) { $('empty').hidden = false; $('empty').textContent = 'Bugün Şampiyonlar Ligi / Avrupa Ligi maçı yok. Aşağıda son maç gecesi ve sıradaki maçlar var.'; upcoming(idx.upcoming); }
+      if (D.MS.length) APP(D); else document.querySelectorAll('main.band,.band.res,.band.all').forEach((e) => { e.hidden = true; });
+      perf(await getJSON('perf.json').catch(() => null));
+    } catch (e) {
+      $('empty').hidden = false; $('empty').innerHTML = `Veri yüklenemedi (${esc(e.message)}). İnternet bağlantısını kontrol edip sayfayı yenile.`;
+      document.querySelectorAll('main.band,.band.res,.band.all').forEach((x) => { x.hidden = true; });
+    }
+  }
+  window.addEventListener('DOMContentLoaded', boot);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

@@ -1,0 +1,2 @@
+{"name":"MatchLab","short_name":"MatchLab","description":"Şampiyonlar Ligi ve Avrupa Ligi maç simülatörü","start_url":"./","display":"standalone","background_color":"#0f6236","theme_color":"#0f6236","lang":"tr",
+ "icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}
