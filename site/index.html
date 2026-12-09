@@ -530,6 +530,7 @@ const preRow = (m) => PRE.results.find((r) => r.id === m.id);
 /* ---------- lig tablosu ---------- */
 const TB = Object.assign({ BASE: DATA.BASES }, window.ML_TABLE), IMP = DATA.IMPS, RH = 26;
 const NAMES = {}; for (const d in TB.BASE) TB.BASE[d].forEach((t) => { NAMES[t.c] = t.n; });
+const NN = (c) => { const n = NAMES[c] || c; return n.length > 12 ? c : n; };
 const LBL = (k) => String(k).replace('|UCL', ' · Şampiyonlar Ligi').replace('|UEL', ' · Avrupa Ligi');
 const ZC = { top8: 'z8', po: 'zp', out: 'zo' }, zc = (r) => ZC[TB.zone(r)];
 const preRank = (day) => Object.fromEntries(TB.BASE[day].map((t, i) => [t.c, i + 1]));
@@ -924,7 +925,7 @@ function buildNight(day) {
   const times = [...new Set(games.map((g) => g.time))].sort();
   games.forEach((g) => { g.sc = [0, 0]; g.st = 'pre'; g.lab = g.time; });
   night = { day, games, slots: times.map((t) => ({ time: t, games: games.filter((g) => g.time === t) })), si: 0, ticks: null, i: 0, timer: null, paused: false, done: false, started: false, z: {} };
-  $('ngrid').innerHTML = night.slots.map((sl) => `<div class="slot">${esc(sl.time)} maçları</div><div class="ngrid">${sl.games.map((g) => `<button class="mc" id="mc-${g.h}" data-i="${g.i}" ${g.i < 0 ? 'disabled' : ''} aria-label="${esc(NAMES[g.h] || g.h)} – ${esc(NAMES[g.a] || g.a)}"><span class="mm num"></span><span class="rk" data-rk="${g.h}"></span><b class="hn">${esc(NAMES[g.h] || g.h)}</b><span class="g num">–</span><span class="dash">:</span><span class="g num">–</span><b class="an">${esc(NAMES[g.a] || g.a)}</b><span class="rk" data-rk="${g.a}"></span></button>`).join('')}</div>`).join('');
+  $('ngrid').innerHTML = night.slots.map((sl) => `<div class="slot">${esc(sl.time)} maçları</div><div class="ngrid">${sl.games.map((g) => `<button class="mc" id="mc-${g.h}" data-i="${g.i}" ${g.i < 0 ? 'disabled' : ''} aria-label="${esc(NAMES[g.h] || g.h)} – ${esc(NAMES[g.a] || g.a)}"><span class="mm num"></span><span class="rk" data-rk="${g.h}"></span><b class="hn">${esc(NN(g.h))}</b><span class="g num">–</span><span class="dash">:</span><span class="g num">–</span><b class="an">${esc(NN(g.a))}</b><span class="rk" data-rk="${g.a}"></span></button>`).join('')}</div>`).join('');
   games.forEach(paintCard);
   $('nfeed').innerHTML = ''; $('nreal').hidden = !MS.some((m) => m.tkey === day && m.res);
   setNBtn('play'); $('nskip').disabled = true;

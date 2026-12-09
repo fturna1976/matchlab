@@ -122,12 +122,16 @@ function makeMatch(f, ctx, lineups, official) {
 
 // ---------- pi-rating öğrenmesi ----------
 async function piSync(date) {
-  const P = rd('pi.json', { teams: {}, seen: {}, last: null, n: 0, err: 0 });
+  let P = rd('pi.json', null);
+  if (!P || P.v !== 2) P = { v: 2, teams: {}, seen: {}, last: null, n: 0, err: 0 };
   const start = P.last || `${C.SEASON}-06-20`, yest = addDays(date, -1);
+  const range = (a, b) => { const o = []; for (let d = a; d <= b; d = addDays(d, 1)) o.push(d); return o; };
   let evs = [];
   for (const slug of C.PI_SLUGS) {
+    const qual = /_qual$/.test(slug);
     let days = (await API.calendar(slug)).filter((d) => d >= start && d <= yest);
-    if (!days.length && !P.last) continue;
+    // takvim eksikse gün gün tara (ilk kurulumda bir kez; sonra yalnızca son günler)
+    if (!qual && (days.length < 5 || P.last)) days = range(P.last ? start : (start > `${C.SEASON}-09-01` ? start : `${C.SEASON}-09-01`), yest);
     for (const d of days) evs = evs.concat(await API.results(slug, d));
   }
   evs.sort((a, b) => a.ts - b.ts);
@@ -376,5 +380,5 @@ function finish(day, state) {
     process.exitCode = 1;
   }
   log(API.stats.log.join('\n'));
-  try { wr('debug/last-run.json', { t: NOW.toISOString(), mode, log: API.stats.log.slice(-80) }); } catch (e) {}
+  try { const lg = API.stats.log; wr('debug/last-run.json', { t: NOW.toISOString(), mode, calls: lg.length, log: lg.filter((l) => !/events=0$/.test(l)).slice(-150) }); } catch (e) {}
 })();
