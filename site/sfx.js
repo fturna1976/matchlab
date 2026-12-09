@@ -53,6 +53,8 @@
     toggle() { on = !on; try { localStorage.setItem('ml_sound', on ? 'on' : 'off'); } catch (e) {} if (on) SFX.intro(); return on; },
     intro() { go(() => { const t = now(); whoosh(t); pad(t + 0.25, [392, 587.3, 784], 2.2, 0.125); ding(t + 0.85, 1174.7, 0.13); ding(t + 1.05, 1568, 0.085); introDone = true; }); },
     whistle() {}, goal() {}, cheer() {}, // maç sırasında ses yok (bilerek)
+    needsTap() { if (!on) return false; const c = ac(); return !!c && c.state !== 'running'; },
+    start() { const c = ac(); if (c) { try { const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {} } SFX.intro(); },
     // iPhone/Safari sesi ancak bir dokunuştan sonra açar: açılışta çalamazsa ilk dokunuşta (zaman sınırı yok) bir kez çalar.
     autoIntro() {
       if (!on) return; const c = ac(); if (!c) return;

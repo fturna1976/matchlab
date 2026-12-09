@@ -89,7 +89,17 @@
   }
 
   const T0 = Date.now();
-  function hideSplash() { const sp = $('splash'); if (!sp) return; setTimeout(() => { sp.classList.add('off'); setTimeout(() => sp.remove(), 600); }, Math.max(0, 1600 - (Date.now() - T0))); }
+  // Açılış: iPhone sesi dokunuş olmadan çalmaz. Ses açıksa logo "Dokun, başlasın" ile bekler; dokununca logo animasyonu ve ses birlikte başlar.
+  let spStarted = false, spReady = false, TS = T0;
+  function maybeHide() { if (!spStarted || !spReady) return; const sp = $('splash'); if (!sp) return; setTimeout(() => { sp.classList.add('off'); setTimeout(() => sp.remove(), 600); }, Math.max(0, 2100 - (Date.now() - TS))); }
+  function startSplash() { if (spStarted) return; spStarted = true; TS = Date.now(); const sp = $('splash'); if (sp) sp.classList.remove('hold'); if (window.ML_SFX) ML_SFX.start(); maybeHide(); }
+  function hideSplash() { spReady = true; maybeHide(); }
+  function splashGate() {
+    const sp = $('splash');
+    if (!sp || !sp.classList.contains('hold') || !window.ML_SFX || !ML_SFX.needsTap()) { startSplash(); return; }
+    const go = (e) => { if (e && e.cancelable) e.preventDefault(); sp.removeEventListener('touchend', go); sp.removeEventListener('click', go); startSplash(); };
+    sp.addEventListener('touchend', go); sp.addEventListener('click', go);
+  }
   let PERF = null;
   function info() {
     const L = (PERF && PERF.learn) || {}, T = L.tuning, PI = L.pi, M = PERF && PERF.total && PERF.total.model;
@@ -122,7 +132,7 @@
     $('infoBtn').addEventListener('click', info);
     const sb = $('sndBtn'), paint = () => { sb.textContent = window.ML_SFX && ML_SFX.on ? '🔊' : '🔇'; };
     paint(); sb.addEventListener('click', () => { if (window.ML_SFX) ML_SFX.toggle(); paint(); });
-    if (window.ML_SFX) ML_SFX.autoIntro();
+    splashGate();
   }
   let IDXU = null;
   function alerts(idx, fresh) {
