@@ -140,6 +140,8 @@ button{font:inherit;cursor:pointer}
 .pred .kv b{display:block;font:700 18px/1.1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
 .pred .kv small{font-size:11.5px;color:var(--mute);display:block}
 @media(max-width:360px){.pred .kv small{font-size:10px}.pred .kv b{font-size:16px}}
+.pred .fav{font-size:13px;margin:8px 0 0;padding:6px 10px;border-radius:10px;background:var(--bg);color:var(--ink);line-height:1.35}
+.pred .fav b{color:var(--turf)}
 .pred .hint{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.35}
 .hid{display:none!important}
 #infoDlg .tabs{display:flex;gap:6px;margin:10px 0 2px}
@@ -808,14 +810,21 @@ function showResults(R) {
   <div class="card"><h3>Gollerin dakikası</h3>${bars(d.timing.map((v, i) => [mins[i], v]), d.timing.indexOf(Math.max(...d.timing)))}</div>`;
 }
 
+function favLine(m, r) {
+  const fi = r.w.indexOf(Math.max(...r.w)); if (fi === 1) return '';
+  const win = (s) => { const [a, b] = s.split('-').map(Number); return fi === 0 ? a > b : b > a; };
+  const best = r.ft.find(([s]) => win(s)); if (!best || best[0] === r.ft[0][0]) return '';
+  const nm = fi === 0 ? m.home.name : m.away.name;
+  return `<p class="fav">En olası tek skor ${esc(r.ft[0][0])}; <b>${esc(nm)} kazanırsa</b> en olası skor <b class="num">${esc(best[0])}</b> (%${Math.round(100 * best[1])}).</p>`;
+}
 function predCard() {
   const m = MS[cur], r = preRow(m); if (!r) { $('pred').innerHTML = ''; return; }
   const p0 = (x) => '%' + Math.round(100 * x), mx = Math.max(...r.w), hwi = r.hw.indexOf(Math.max(...r.hw));
   const w = [[m.home.name, r.w[0]], ['Beraberlik', r.w[1]], [m.away.name, r.w[2]]];
   $('pred').innerHTML = `<div class="ph"><b>Modelin tahmini</b><span>50.000 simülasyon${m.lineup === 'resmi' ? ' · resmî 11' : ''}</span></div>
     <div class="w3">${w.map(([k, v]) => `<div class="${v === mx ? 'top' : ''}"><b class="num">${p0(v)}</b><small>${esc(k)}</small></div>`).join('')}</div>
-    <div class="kv"><div><b class="num">${esc(r.ht[0][0])}</b><small>İY skoru</small></div><div><b class="num">${esc(r.ft[0][0])}</b><small>maç skoru</small></div><div><b class="num">${p0(r.o25)}</b><small>2,5 üst</small></div><div><b class="num">${p0(r.btts)}</b><small>karşılıklı gol</small></div></div>
-    <p class="hint">Asıl tahmin bu kart. Aşağıdaki <b>Maçı izle</b>, bu olasılıklardan rastgele tek bir maç oynatır; her izleme farklı biter.</p>`;
+    <div class="kv"><div><b class="num">${esc(r.ht[0][0])}</b><small>İY skoru</small></div><div><b class="num">${esc(r.ft.slice(0, 2).map((x) => x[0]).join(' · '))}</b><small>maç skoru</small></div><div><b class="num">${p0(r.o25)}</b><small>2,5 üst</small></div><div><b class="num">${p0(r.btts)}</b><small>karşılıklı gol</small></div></div>
+    ${favLine(m, r)}<p class="hint">Asıl tahmin bu kart. Aşağıdaki <b>Maçı izle</b>, bu olasılıklardan rastgele tek bir maç oynatır; her izleme farklı biter.</p>`;
 }
 function allTable() {
   const day = MS[cur].day, hasRes = MS.some((m) => m.day === day && m.result), p0 = (x) => Math.round(100 * x);
