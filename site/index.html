@@ -61,7 +61,34 @@ button{font:inherit;cursor:pointer}
 <div class="cbar" id="cbar" role="button" aria-label="Tam görünüme dön"></div><div class="toast" id="gtoast" style="position:fixed;top:calc(78px + env(safe-area-inset-top));z-index:31"></div>
 
 <style>
-.top{background:var(--turf2);color:#fff;padding-bottom:12px;padding-top:max(clamp(16px,3vw,40px),calc(env(safe-area-inset-top) + 10px))}
+.top{background:var(--turf2);color:#fff;padding-bottom:8px;padding-top:max(12px,calc(env(safe-area-inset-top) + 6px))}
+.hrow{display:flex;align-items:center;gap:8px}.hrow h1{flex:1;min-width:0}
+.top h1{font-size:clamp(22px,3vw,30px)!important}
+.hact{display:flex;align-items:center;gap:6px}
+.hact select{font:600 14px Barlow,sans-serif;border-radius:999px;border:0;background:#ffe14a;color:#0d1a13;padding:0 10px;min-height:34px}
+.dayl{font:600 13px Barlow,sans-serif;background:#ffe14a;color:#0d1a13;border-radius:999px;padding:6px 10px}
+.hb{min-width:36px;min-height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;font-size:16px;display:inline-flex;align-items:center;justify-content:center}
+.hbi{font:700 italic 18px Georgia,serif}
+.hrow2{display:flex;align-items:center;gap:8px;margin-top:8px}
+.hrow2 .mode{flex:none;margin:0}
+.hrow2 .mode button{min-height:34px;padding:0 10px;font-size:14px}
+.hrow2 .chips{flex:1;min-width:0;padding:0}
+.chips .chip{min-height:38px;padding:3px 10px}
+.chips .chip small{font-size:11px}.chips .chip b{font-size:16px!important}
+#infoDlg{border:0;border-radius:18px;padding:0;max-width:min(560px,94vw);max-height:86vh;color:var(--ink);background:var(--bg);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+#infoDlg::backdrop{background:rgba(5,10,20,.6)}
+#infoDlg .x{position:sticky;top:8px;float:right;margin:8px 8px 0 0;width:36px;height:36px;border-radius:50%;border:0;background:var(--panel);font-size:16px;z-index:2}
+#infoBody{padding:18px 20px 22px}
+#infoBody .ih{display:flex;gap:12px;align-items:center;margin-bottom:6px}#infoBody .ih img{width:54px;border-radius:22%}
+#infoBody h2{margin:0;font-size:26px;line-height:1.1}#infoBody .tag{color:var(--mute);font-size:14px;margin:2px 0 0}
+#infoBody h3{font-size:17px;margin:16px 0 4px;display:flex;gap:8px;align-items:center}
+#infoBody h3 span{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--turf);color:#fff;font-size:14px;align-items:center;justify-content:center;flex:none}
+#infoBody p{margin:0 0 4px;font-size:15px;line-height:1.45}
+#infoBody .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
+#infoBody .kp div{background:var(--panel);border-radius:10px;padding:8px;text-align:center}#infoBody .kp b{display:block;font:700 22px "Barlow Condensed",sans-serif}#infoBody .kp small{font-size:12px;color:var(--mute)}
+#infoBody .learn{background:#0f1b15;color:#d9e8df;border-radius:12px;padding:10px 12px;margin-top:14px;font-size:14px;line-height:1.5}
+#infoBody .learn b{color:#7ee2a6}
+#infoBody .foot{color:var(--mute);font-size:13px;margin-top:12px}
 .top h1{display:flex;align-items:center;gap:10px}.top h1 img{width:clamp(34px,5vw,48px);height:auto;border-radius:22%;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .top h1{margin:0;font-size:clamp(26px,4.5vw,44px);line-height:1.05}
 .top p{margin:.3em 0 0;color:#d6eadf;max-width:70ch}
@@ -93,13 +120,16 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
 #night{display:none}body.night #night{display:block}
 </style>
 <header class="band top"><div class="wrap">
-  <h1><img src="logo.svg" alt="" width="44" height="44">MatchLab</h1>
+  <div class="hrow"><h1><img src="logo.svg" alt="" width="34" height="34">MatchLab</h1>
+    <div class="hact"><select id="daysel" aria-label="Gün seç"></select><span id="dayl" class="dayl"></span>
+      <button class="hb" id="sndBtn" aria-label="Ses aç/kapat">🔊</button><button class="hb hbi" id="infoBtn" aria-label="MatchLab nasıl çalışır">i</button></div></div>
   <p id="sub">Şampiyonlar Ligi ve Avrupa Ligi · her gün otomatik güncellenir</p>
   <div class="empty" id="empty" hidden></div>
-  <div class="days" id="days" role="tablist" aria-label="Gün seç"></div>
-  <div class="mode" id="mode" role="group" aria-label="Görünüm"><button data-m="one" aria-pressed="true">Tek maç</button><button data-m="night" aria-pressed="false">Tüm gece · canlı tablo</button></div>
-  <nav class="chips" id="chips" aria-label="Maç seç"></nav>
+  <div class="days" id="days" role="tablist" aria-label="Gün seç" hidden></div>
+  <div class="hrow2"><div class="mode" id="mode" role="group" aria-label="Görünüm"><button data-m="one" aria-pressed="true">⚽ Tek</button><button data-m="night" aria-pressed="false">🌙 Gece</button></div>
+  <nav class="chips" id="chips" aria-label="Maç seç"></nav></div>
 </div></header>
+<dialog id="infoDlg" aria-labelledby="infoT"><form method="dialog"><button class="x" aria-label="Kapat">✕</button></form><div id="infoBody"></div></dialog>
 
 <style>
 .main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);align-items:start}
@@ -481,6 +511,7 @@ body.night .ltw{max-height:none}
   <div class="cal" id="cal"></div><div class="calx" id="calx"></div>
   <div class="scroll" style="margin-top:14px"><table class="tbl" id="perfT"><thead><tr><th>Tarih</th><th>Maç</th><th>Sonuç</th><th>Model 1/X/2</th><th>Piyasa</th><th>Kesin skor</th></tr></thead><tbody></tbody></table></div>
 </div></section>
+<script src="sfx.js"></script>
 <script src="table.js"></script>
 <script src="app-boot.js"></script>
 <script>
@@ -608,6 +639,9 @@ function pickHT(ht, hw) { const i = hw.indexOf(Math.max(...hw)); const f = ht.fi
 function chips() {
   const day = MS[cur].day;
   $('days').innerHTML = DAYS.map((d) => `<button class="day" role="tab" aria-selected="${d === day}" data-d="${esc(d)}">${esc(d)}</button>`).join('');
+  const sel = $('daysel'); sel.innerHTML = DAYS.map((d) => `<option ${d === day ? 'selected' : ''} value="${esc(d)}">${esc(d)}</option>`).join('');
+  sel.hidden = DAYS.length < 2; $('dayl').hidden = DAYS.length >= 2; $('dayl').textContent = day;
+  sel.onchange = () => { const b = [...$('days').querySelectorAll('.day')].find((x) => x.dataset.d === sel.value); if (b) b.click(); };
   $('chips').innerHTML = MS.map((m, i) => m.day !== day ? '' : `<button class="chip" aria-pressed="${i === cur}" data-i="${i}"><small>${esc(m.time)} · ${esc(m.lgShort)}${m.lineup === 'resmi' ? ' · ✓11' : ''}</small><b>${esc(m.home.short)} – ${esc(m.away.short)}</b>${m.result ? `<span class="res">${esc(m.result.split(' ')[0])}</span>` : ''}</button>`).join('');
 }
 
@@ -764,6 +798,7 @@ function runLive() {
   if (live && !live.done) { if (live.paused) { live.paused = false; setLiveBtn('pause'); tick(); } else { live.paused = true; clearTimeout(live.timer); setLiveBtn('resume'); } return; }
   stopLive(); resetBoard(); drawPitch();
   scrollToEl($('one'));
+  if (window.ML_SFX) ML_SFX.whistle(1);
   const m = MS[cur], o = opts();
   o.r = S.mulberry32((Math.random() * 1e9) | 0); o.rec = true;
   const sim = S.simMatch(m, o);
@@ -800,7 +835,7 @@ function applyEvent(e, quiet) {
     const b = plBtn(e.s, e.n);
     if (b) { let ball = b.querySelector('b.ball'); if (!ball) { ball = document.createElement('b'); ball.className = 'ball'; b.querySelector('i').appendChild(ball); } ball.textContent = (+ball.textContent || 0) + 1; b.classList.remove('scored'); void b.offsetWidth; b.classList.add('scored'); }
     addFeed(e.m + "'", `GOL ${who} · ${e.n}${e.t === 'pen' ? ' (penaltı)' : ` (xG ${dec(e.xg, 2)})`} · ${L.sc[0]}-${L.sc[1]}`, 'g');
-    if (!quiet) { $('bS').classList.remove('pop'); void $('bS').offsetWidth; $('bS').classList.add('pop'); overlay('ovG', `GOL<small>${esc(e.n)} ${esc(e.m)}' · ${esc(who)}</small><small>${L.sc[0]} – ${L.sc[1]}</small>`, 1500); }
+    if (!quiet) { $('bS').classList.remove('pop'); void $('bS').offsetWidth; $('bS').classList.add('pop'); if (window.ML_SFX) ML_SFX.goal(); overlay('ovG', `GOL<small>${esc(e.n)} ${esc(e.m)}' · ${esc(who)}</small><small>${L.sc[0]} – ${L.sc[1]}</small>`, 1500); }
     return 1;
   }
   if (e.t === 'miss') { addFeed(e.m + "'", `${who}: ${e.n} net pozisyonu kaçırdı (xG ${dec(e.xg, 2)}), ${e.gk} kurtardı`, 'w'); return 0; }
@@ -834,10 +869,11 @@ function tick(fast) {
       if (T.ht) {
         $('bM').textContent = 'Devre arası'; $('bM').classList.add('ht'); $('bHT').textContent = `İY ${L.sc[0]}-${L.sc[1]}`;
         addFeed('İY', `Devre sonucu ${L.sc[0]}-${L.sc[1]}`, 'g', true);
-        if (!fast) { overlay('ovP', `Devre arası<small>${esc(L.m.home.short)} ${sc} ${esc(L.m.away.short)}</small>`, Math.max(1440, spd * 11.2)); wait = Math.max(1760, spd * 12.8); }
+        if (!fast) { if (window.ML_SFX) ML_SFX.whistle(2); overlay('ovP', `Devre arası<small>${esc(L.m.home.short)} ${sc} ${esc(L.m.away.short)}</small>`, Math.max(1440, spd * 11.2)); wait = Math.max(1760, spd * 12.8); }
       } else {
         $('bM').textContent = 'Maç sonu'; $('bM').classList.add('ht');
         addFeed('MS', `Maç sonu ${L.sc[0]}-${L.sc[1]} (İY ${$('bHT').textContent.replace('İY ', '')})`, 'g', true);
+        if (!fast && window.ML_SFX) ML_SFX.whistle(3);
         overlay('ovP', `Maç sonu<small>${esc(L.m.home.short)} ${sc} ${esc(L.m.away.short)}</small>`, 2600);
       }
     } else {
@@ -960,6 +996,7 @@ function nightTick(fast) {
       g.lab = T.ht ? 'İY' : T.ft ? 'MS' : T.h === 1 && T.tm > 45 + g.sim.sth[0] ? 'İY' : T.h === 2 && T.tm > 90 + g.sim.sth[1] ? 'MS' : T.lab + "'";
       if (T.ft) g.st = 'done';
       paintCard(g);
+      if (g.fl && !fast && window.ML_SFX) ML_SFX.cheer();
       if (g.fl && !fast) { const el = $('mc-' + g.h); el.classList.remove('goal'); void el.offsetWidth; el.classList.add('goal'); }
       g.fl = 0;
     }

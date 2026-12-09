@@ -83,7 +83,30 @@
 
   const T0 = Date.now();
   function hideSplash() { const sp = $('splash'); if (!sp) return; setTimeout(() => { sp.classList.add('off'); setTimeout(() => sp.remove(), 600); }, Math.max(0, 1600 - (Date.now() - T0))); }
+  let PERF = null;
+  function info() {
+    const L = (PERF && PERF.learn) || {}, T = L.tuning, PI = L.pi, M = PERF && PERF.total && PERF.total.model;
+    const pct = (x) => (x == null ? '–' : '%' + Math.round(100 * x));
+    const w = T && T.blend ? Object.entries(T.blend).map(([k, v]) => `${{ market: 'piyasa', form: 'form', pi: 'pi-rating', elo: 'Elo' }[k] || k} ${pct(v)}`).join(' · ') : 'piyasa %60 · form %15 · pi-rating %15 · Elo %10 (başlangıç)';
+    $('infoBody').innerHTML = `<div class="ih"><img src="${document.querySelector('.top h1 img').src}" alt=""><div><h2 id="infoT">MatchLab</h2><p class="tag">Kendini her maçtan sonra geliştiren maç simülatörü</p></div></div>
+      <div class="kp"><div><b>50.000</b><small>simülasyon / maç</small></div><div><b>4</b><small>bağımsız veri kaynağı</small></div><div><b>Her gece</b><small>kendi kendine öğrenir</small></div></div>
+      <h3><span>1</span>Veri, otomatik</h3><p>Her sabah fikstür, bahis oranları, kadrolar, oyuncu istatistikleri ve puan durumu çekilir. Resmî 11'ler maçtan ~1 saat önce, sonuçlar maç bitince işlenir. Elle hiçbir şey girilmez.</p>
+      <h3><span>2</span>Dört görüşün harmanı</h3><p>Bahis piyasası (marjı temizlenmiş), sezon formu, kendi öğrenen <b>pi-rating</b> takım gücü ve Elo ayrı ayrı beklenen gol hesaplar; hepsi tek tahminde birleşir. Tek kaynağa güvenmek yerine "bilgelik ortalaması" alınır.</p>
+      <h3><span>3</span>Dakika dakika maç</h3><p>Her maç 50.000 kez oynatılır: oyuncu gücü, şut ve xG, kaleci, skor durumu (geride olan baskı kurar), kart, penaltı, değişiklik, yorgunluk. Kesin skor, ilk yarı ve 2,5 üst olasılıkları buradan gelir.</p>
+      <h3><span>4</span>Kendi kendine öğrenme</h3><p>Her maçtan sonra üç şey güncellenir: <b>takım güçleri</b> (beklenen ile gerçek gol farkı kadar düzeltilir), <b>kaynak ağırlıkları</b> (geçmişte hangisi daha isabetliyse onun sözü artar) ve <b>kalibrasyon</b> (genel gol düzeyi ve iç saha avantajı). Ani savrulmayı önlemek için değişiklikler kademeli yapılır.</p>
+      <h3><span>5</span>Dürüst karne</h3><p>Her tahmin maçtan önce kilitlenir ve sonuçla puanlanır. Ölçüt, yenmesi en zor rakip olan bahis piyasası. Başarı karnesi sayfanın en altında.</p>
+      <div class="learn">Öğrenme durumu: <b>${T ? T.n + ' maçtan ders çıkarıldı' : 'ilk maçlar bekleniyor'}</b>${PI && PI.n ? ` · pi-rating <b>${PI.n}</b> Avrupa maçı, ${PI.teams} takım` : ''}<br>Güncel ağırlıklar: ${w}${T ? `<br>Gol düzeyi ×${T.goalMult} · iç saha ×${T.homeMult}` : ''}${M && M.n ? `<br>Şimdiye kadar ${M.n} maç · favori isabeti ${pct(M.hit)}` : ''}</div>
+      <p class="foot">Tahminler olasılıktır, kesinlik değildir. %60 favori, on maçın dördünde kazanamaz.</p>`;
+    $('infoDlg').showModal();
+  }
+  function wireUi() {
+    $('infoBtn').addEventListener('click', info);
+    const sb = $('sndBtn'), paint = () => { sb.textContent = window.ML_SFX && ML_SFX.on ? '🔊' : '🔇'; };
+    paint(); sb.addEventListener('click', () => { if (window.ML_SFX) ML_SFX.toggle(); paint(); });
+    if (window.ML_SFX) ML_SFX.autoIntro();
+  }
   async function boot() {
+    wireUi();
     try {
       const idx = await getJSON('index.json');
       const dates = (idx.days || []).filter((d) => d.n > 0).slice(0, 3).map((d) => d.date);
@@ -95,7 +118,7 @@
       if (!todayN || !todayN.n) { $('empty').hidden = false; $('empty').textContent = 'Bugün Şampiyonlar Ligi / Avrupa Ligi maçı yok. Aşağıda son maç gecesi ve sıradaki maçlar var.'; upcoming(idx.upcoming); }
       if (D.MS.length) APP(D); else document.querySelectorAll('main.band,.band.res,.band.all').forEach((e) => { e.hidden = true; });
       hideSplash();
-      perf(await getJSON('perf.json').catch(() => null));
+      PERF = await getJSON('perf.json').catch(() => null); perf(PERF);
     } catch (e) {
       hideSplash();
       $('empty').hidden = false; $('empty').innerHTML = `Veri yüklenemedi (${esc(e.message)}). İnternet bağlantısını kontrol edip sayfayı yenile.`;
