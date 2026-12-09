@@ -19,19 +19,32 @@
   }
   const now = () => { const c = ac(); return c ? c.currentTime + 0.02 : 0; };
   const go = (fn) => { if (!on) return; const c = ac(); if (!c) return; if (c.state === 'suspended') c.resume().then(fn).catch(() => {}); else fn(); };
+  // Fütüristik açılış: yükselen sentez süpürmesi + parlak arpej + yumuşak "kilit" tonu
+  function sweep(t0) {
+    const c = ac(); const o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
+    o.type = 'sawtooth'; o2.type = 'sawtooth'; o.frequency.setValueAtTime(110, t0); o.frequency.exponentialRampToValueAtTime(440, t0 + 1.1);
+    o2.frequency.setValueAtTime(111.5, t0); o2.frequency.exponentialRampToValueAtTime(443, t0 + 1.1);
+    f.type = 'lowpass'; f.Q.value = 8; f.frequency.setValueAtTime(300, t0); f.frequency.exponentialRampToValueAtTime(5200, t0 + 1.1);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.07, t0 + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.35);
+    o.connect(f); o2.connect(f); f.connect(g).connect(c.destination); o.start(t0); o2.start(t0); o.stop(t0 + 1.4); o2.stop(t0 + 1.4);
+  }
+  function ping(t0, fr, dur, vol) {
+    const c = ac(); const o = c.createOscillator(), g = c.createGain(), d = c.createDelay(), fb = c.createGain();
+    o.type = 'sine'; o.frequency.value = fr; d.delayTime.value = 0.13; fb.gain.value = 0.32;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(c.destination); g.connect(d); d.connect(fb).connect(d); d.connect(c.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
   const SFX = {
     get on() { return on; },
-    toggle() { on = !on; try { localStorage.setItem('ml_sound', on ? 'on' : 'off'); } catch (e) {} if (on) SFX.whistle(1); return on; },
-    intro() { go(() => { const t = now(); crowd(t, 2.2, 0.22, 700); whistle(t + 0.55, 0.32); whistle(t + 0.95, 0.7); introDone = true; }); },
-    whistle(k) { go(() => { const t = now(); if (k === 3) { whistle(t, 0.35); whistle(t + 0.5, 0.35); whistle(t + 1, 0.9); } else if (k === 2) { whistle(t, 0.3); whistle(t + 0.42, 0.6); } else whistle(t, 0.55); }); },
-    goal() { go(() => { const t = now(); crowd(t, 2.6, 0.5, 950); crowd(t + 0.1, 2.2, 0.25, 420); }); },
-    cheer() { go(() => crowd(now(), 1.4, 0.18, 900)); },
-    // Açılış: tarayıcı izin veriyorsa hemen, vermiyorsa ilk dokunuşta bir kez
+    toggle() { on = !on; try { localStorage.setItem('ml_sound', on ? 'on' : 'off'); } catch (e) {} if (on) SFX.intro(); return on; },
+    intro() { go(() => { const t = now(); sweep(t); [659, 880, 988, 1319].forEach((fr, i) => ping(t + 0.55 + i * 0.11, fr, 0.5, 0.06)); ping(t + 1.15, 1760, 1.1, 0.05); ping(t + 1.15, 880, 1.2, 0.04); introDone = true; }); },
+    whistle() {}, goal() {}, cheer() {}, // maç sırasında ses yok (bilerek)
     autoIntro() {
       if (!on) return; const c = ac(); if (!c) return;
       if (c.state === 'running') { SFX.intro(); return; }
       const once = () => { window.removeEventListener('pointerdown', once, true); if (!introDone) SFX.intro(); };
-      window.addEventListener('pointerdown', once, true); setTimeout(() => window.removeEventListener('pointerdown', once, true), 8000);
+      window.addEventListener('pointerdown', once, true); setTimeout(() => window.removeEventListener('pointerdown', once, true), 6000);
     },
   };
   window.ML_SFX = SFX;
