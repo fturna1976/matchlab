@@ -19,26 +19,39 @@
   }
   const now = () => { const c = ac(); return c ? c.currentTime + 0.02 : 0; };
   const go = (fn) => { if (!on) return; const c = ac(); if (!c) return; if (c.state === 'suspended') c.resume().then(fn).catch(() => {}); else fn(); };
-  // Fütüristik açılış: yükselen sentez süpürmesi + parlak arpej + yumuşak "kilit" tonu
-  function sweep(t0) {
-    const c = ac(); const o = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
-    o.type = 'sawtooth'; o2.type = 'sawtooth'; o.frequency.setValueAtTime(110, t0); o.frequency.exponentialRampToValueAtTime(440, t0 + 1.1);
-    o2.frequency.setValueAtTime(111.5, t0); o2.frequency.exponentialRampToValueAtTime(443, t0 + 1.1);
-    f.type = 'lowpass'; f.Q.value = 8; f.frequency.setValueAtTime(300, t0); f.frequency.exponentialRampToValueAtTime(5200, t0 + 1.1);
-    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.07, t0 + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.35);
-    o.connect(f); o2.connect(f); f.connect(g).connect(c.destination); o.start(t0); o2.start(t0); o.stop(t0 + 1.4); o2.stop(t0 + 1.4);
+  // Yumuşak fütüristik açılış: hafif "whoosh", cam gibi parlayan akor, yankılı tek "ding". Sert tını yok (yalnızca sinüs).
+  let rev = null;
+  function reverb(c) {
+    if (rev) return rev;
+    const len = Math.floor(c.sampleRate * 1.8), ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    const cv = c.createConvolver(); cv.buffer = ir; const wet = c.createGain(); wet.gain.value = 0.45; cv.connect(wet).connect(c.destination);
+    rev = cv; return rev;
   }
-  function ping(t0, fr, dur, vol) {
-    const c = ac(); const o = c.createOscillator(), g = c.createGain(), d = c.createDelay(), fb = c.createGain();
-    o.type = 'sine'; o.frequency.value = fr; d.delayTime.value = 0.13; fb.gain.value = 0.32;
-    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g); g.connect(c.destination); g.connect(d); d.connect(fb).connect(d); d.connect(c.destination);
-    o.start(t0); o.stop(t0 + dur + 0.05);
+  function out(c, node) { node.connect(c.destination); node.connect(reverb(c)); }
+  function whoosh(t0) {
+    const c = ac(), n = noise(c, 1.1), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(350, t0); f.frequency.exponentialRampToValueAtTime(2600, t0 + 0.9);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.035, t0 + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.05);
+    n.connect(f).connect(g); out(c, g); n.start(t0); n.stop(t0 + 1.1);
+  }
+  function pad(t0, freqs, dur, vol) {
+    const c = ac(), g = c.createGain(), lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2400;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    for (const fr of freqs) for (const dt of [-3, 3]) { const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(fr * 0.985, t0); o.frequency.exponentialRampToValueAtTime(fr, t0 + 0.6); o.detune.value = dt; o.connect(lp); o.start(t0); o.stop(t0 + dur + 0.05); }
+    lp.connect(g); out(c, g);
+  }
+  function ding(t0, fr, vol) {
+    const c = ac(), o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.value = fr; o2.type = 'sine'; o2.frequency.value = fr * 2.01;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.3);
+    o.connect(g); o2.connect(g); out(c, g); o.start(t0); o2.start(t0); o.stop(t0 + 1.35); o2.stop(t0 + 1.35);
   }
   const SFX = {
     get on() { return on; },
     toggle() { on = !on; try { localStorage.setItem('ml_sound', on ? 'on' : 'off'); } catch (e) {} if (on) SFX.intro(); return on; },
-    intro() { go(() => { const t = now(); sweep(t); [659, 880, 988, 1319].forEach((fr, i) => ping(t + 0.55 + i * 0.11, fr, 0.5, 0.06)); ping(t + 1.15, 1760, 1.1, 0.05); ping(t + 1.15, 880, 1.2, 0.04); introDone = true; }); },
+    intro() { go(() => { const t = now(); whoosh(t); pad(t + 0.25, [392, 587.3, 784], 2.2, 0.03); ding(t + 0.85, 1174.7, 0.03); ding(t + 1.05, 1568, 0.02); introDone = true; }); },
     whistle() {}, goal() {}, cheer() {}, // maç sırasında ses yok (bilerek)
     autoIntro() {
       if (!on) return; const c = ac(); if (!c) return;
