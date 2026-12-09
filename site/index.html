@@ -48,6 +48,29 @@ button{font:inherit;cursor:pointer}
 #splash .orb{transform-origin:50px 50px;animation:sspin 2.4s linear infinite}
 #splash .ballr{transform-origin:50px 50px;animation:sspin 5s linear infinite}
 @keyframes sspin{to{transform:rotate(360deg)}}
+.allb{flex:none;border:1px solid #ffe14a;background:rgba(255,225,74,.14);color:#ffe14a;border-radius:10px;padding:3px 10px;min-height:38px;line-height:1.1;text-align:left;cursor:pointer}
+.allb small{display:block;font-size:11px;color:#ffeaa0}.allb b{display:block;font:700 16px "Barlow Condensed",Barlow,sans-serif;white-space:nowrap}
+#allDlg{border:0;border-radius:18px;padding:0;width:min(720px,96vw);max-width:96vw;max-height:92vh;color:var(--ink);background:var(--bg);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+#allDlg::backdrop{background:rgba(5,10,20,.6)}
+#allDlg .ah{position:sticky;top:0;z-index:2;background:var(--night);color:#fff;padding:14px 56px 12px 16px}
+#allDlg .ah h2{margin:0;font:700 24px "Barlow Condensed",Barlow,sans-serif}
+#allDlg .ah p{margin:2px 0 0;color:#a9c3b4;font-size:13px}
+#allDlg .x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:16px}
+#allDlg .ab{padding:6px 10px 14px}
+#allDlg tbody tr{cursor:pointer}#allDlg tbody tr:active{background:var(--panel)}
+#allDlg .lgd{font-size:12px;color:var(--mute);margin:8px 4px 0}
+#splash .sig{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-style:normal;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:#7f93ad;opacity:0;animation:sigin 1s .7s forwards}
+#splash .sig span{display:block;margin-top:5px;font:600 15px "Barlow Condensed",Barlow,sans-serif;letter-spacing:.42em;background:linear-gradient(90deg,#22c55e,#ffe14a 55%,#f43f5e);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes sigin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.sigf{background:#0b1220;color:#8ea3bd;text-align:center;padding:34px 16px calc(30px + env(safe-area-inset-bottom))}
+.sigf img{width:34px;height:34px;opacity:.9}
+.sigf .by{margin:10px 0 0;font-size:11px;letter-spacing:.34em;text-transform:uppercase}
+.sigf .nm{margin:6px 0 0;font:700 22px "Barlow Condensed",Barlow,sans-serif;letter-spacing:.38em;text-transform:uppercase;background:linear-gradient(90deg,#22c55e,#ffe14a 55%,#f43f5e);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-flex;align-items:center;gap:12px}
+.sigf .nm::before,.sigf .nm::after{content:"";width:28px;height:1px;background:linear-gradient(90deg,transparent,#3b4d66)}
+.sigf .nm::after{transform:scaleX(-1)}
+.sigf .yr{margin:8px 0 0;font-size:12px;color:#5d7088}
+#infoDlg .isig{text-align:center;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--mute);margin:18px 0 4px}
+#infoDlg .isig b{letter-spacing:.3em;color:var(--turf)}
 </style>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100"><defs><filter id="sneon" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
 <circle cx="50" cy="50" r="31" fill="none" stroke="#1c2a44" stroke-width="7"/>
@@ -57,7 +80,7 @@ button{font:inherit;cursor:pointer}
 <g transform="rotate(248 50 50)"><circle class="seg s3" style="--len:46" cx="50" cy="50" r="31" stroke="#f43f5e" transform="rotate(-86 50 50)"/></g></g>
 <g class="orb"><circle cx="50" cy="19" r="4.2" fill="#ffe14a" filter="url(#sneon)"/></g>
 <g class="ballr"><circle cx="50" cy="50" r="15" fill="#fff"/><path d="M50 42 l6.7 4.9 -2.6 7.9 h-8.2 l-2.6 -7.9z" fill="#0b1220"/><g stroke="#0b1220" stroke-width="1.4"><line x1="50" y1="42" x2="50" y2="36.5"/><line x1="56.7" y1="46.9" x2="62" y2="45"/><line x1="54.1" y1="54.8" x2="57.4" y2="59.5"/><line x1="45.9" y1="54.8" x2="42.6" y2="59.5"/><line x1="43.3" y1="46.9" x2="38" y2="45"/></g></g></svg>
-<b>MatchLab</b><small id="splashMsg">Bugünün maçları yükleniyor…</small></div>
+<b>MatchLab</b><small id="splashMsg">Bugünün maçları yükleniyor…</small><i class="sig" lang="en">designed by<span lang="tr">Fatih Turna</span></i></div>
 <div class="cbar" id="cbar" role="button" aria-label="Tam görünüme dön"></div><div class="toast" id="gtoast" style="position:fixed;top:calc(78px + env(safe-area-inset-top));z-index:31"></div>
 
 <style>
@@ -150,9 +173,10 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
   <div class="empty" id="empty" hidden></div>
   <div class="alertbar" id="alertBar" hidden></div>
   <div class="days" id="days" role="tablist" aria-label="Gün seç" hidden></div>
-  <div class="hrow2">
+  <div class="hrow2"><button class="allb" id="allBtn" aria-label="Tüm tahminleri tek ekranda gör"><small>Tüm tahminler</small><b>▦ Tek ekran</b></button>
   <nav class="chips" id="chips" aria-label="Maç seç"></nav></div>
 </div></header>
+<dialog id="allDlg" aria-labelledby="allDT"><div class="ah"><h2 id="allDT">Tüm tahminler</h2><p id="allDS"></p><form method="dialog"><button class="x" aria-label="Kapat">✕</button></form></div><div class="ab"><div class="scroll"><table class="tbl" id="allT2"><thead></thead><tbody></tbody></table></div><p class="lgd">Yüzde olasılıklar · en yüksek 1-X-2 yeşil · Skor: en olası skor · Ü2,5: 2,5 üst · KG: karşılıklı gol. Satıra dokununca o maç açılır.</p></div></dialog>
 <dialog id="infoDlg" aria-labelledby="infoT"><form method="dialog"><button class="x" aria-label="Kapat">✕</button></form><div id="infoBody"></div></dialog>
 
 <style>
@@ -531,6 +555,7 @@ body.night .ltw{max-height:none}
   <div class="cal" id="cal"></div><div class="calx" id="calx"></div>
   <div class="scroll" style="margin-top:14px"><table class="tbl" id="perfT"><thead><tr><th>Tarih</th><th>Maç</th><th>Sonuç</th><th>Model 1/X/2</th><th>Piyasa</th><th>Kesin skor</th></tr></thead><tbody></tbody></table></div>
 </div></section>
+<footer class="sigf"><img src="logo.svg" alt=""><p class="by" lang="en">designed &amp; built by</p><p class="nm">Fatih Turna</p><p class="yr">MatchLab © 2026</p></footer>
 <script src="sfx.js"></script>
 <script src="table.js"></script>
 <script src="app-boot.js"></script>
@@ -773,7 +798,12 @@ function allTable() {
     const r = preRow(m), mx = Math.max(...r.w), c = (x) => (x === mx ? ' class="n num best"' : ' class="n num"');
     return `<tr data-i="${i}"><td><span class="lg">${esc(m.time)} ${esc(m.home.name)} – ${esc(m.away.name)}</span><span class="sm num">${esc(m.home.short)}–${esc(m.away.short)}</span></td>${hasRes ? `<td class="num"><b>${esc((m.result || '').split(' ')[0])}</b></td>` : ''}<td${c(r.w[0])}>${p0(r.w[0])}</td><td${c(r.w[1])}>${p0(r.w[1])}</td><td${c(r.w[2])}>${p0(r.w[2])}</td><td class="num iy">${esc(pickHT(r.ht, r.hw))}</td><td class="num">${esc((r.ft[0] || [''])[0])}</td><td class="n num">${p0(r.o25)}</td><td class="n num">${p0(r.btts)}</td></tr>`;
   }).join('');
+  const T2 = $('allT2'); T2.querySelector('thead').innerHTML = $('allT').querySelector('thead').innerHTML; T2.querySelector('tbody').innerHTML = $('allT').querySelector('tbody').innerHTML;
+  const nM = MS.filter((m) => m.day === day).length; $('allDS').textContent = `${day} · ${nM} maç · her biri 50.000 simülasyon`;
 }
+$('allBtn').addEventListener('click', () => { allTable(); $('allDlg').showModal(); $('allDlg').scrollTop = 0; });
+$('allT2').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; $('allDlg').close(); stopLive(); cur = +tr.dataset.i; if (mode === 'night') setMode('one'); else render(); allTable(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+$('allDlg').addEventListener('click', (e) => { if (e.target === $('allDlg')) $('allDlg').close(); });
 
 const opts = () => ({ gs: +$('gs').value, redRate: +$('rr').value, offH: state[cur].off[0], offA: state[cur].off[1], sureH: state[cur].sure[0], sureA: state[cur].sure[1] });
 

@@ -103,6 +103,7 @@
       <li><b>"Modelin tahmini" kartı</b> asıl sonuçtur: 1-X-2, en olası skor, ilk yarı, 2,5 üst ve karşılıklı gol olasılıkları.</li>
       <li><b>Maçı izle</b>: olası bir maçı dakika dakika canlı izlersin; skor, lig sırası ve puan tablosu anlık değişir. Her izleme farklı biter, tahmin değildir.</li>
       <li><b>Sahadaki oyuncuya dokunursan</b> onu kadrodan çıkarırsın (ör. son dakika sakatlık haberi); izleme buna göre oynar.</li>
+      <li><b>▦ Tüm tahminler</b>: günün bütün maçlarının tahminini tek ekranda görürsün; satıra dokununca o maç açılır.</li>
       <li><b>Aşağı kaydır</b>: maçın önemi, puan durumu, bütün maçların tablosu ve en altta <b>Başarı karnesi</b>.</li></ol>`;
     const HOW = `<div class="kp"><div><b>50.000</b><small>simülasyon / maç</small></div><div><b>4</b><small>bağımsız veri kaynağı</small></div><div><b>Her gece</b><small>kendi kendine öğrenir</small></div></div>
       <h3><span>1</span>Veri, otomatik</h3><p>Her sabah fikstür, bahis oranları, kadrolar, oyuncu istatistikleri ve puan durumu çekilir. Resmî 11'ler maçtan ~1 saat önce, sonuçlar maç bitince işlenir. Elle hiçbir şey girilmez.</p>
@@ -112,7 +113,7 @@
       <h3><span>5</span>Dürüst karne</h3><p>Her tahmin maçtan önce kilitlenir ve sonuçla puanlanır; ölçüt bahis piyasasıdır.</p>
       <div class="learn">Öğrenme durumu: <b>${T ? T.n + ' maçtan ders çıkarıldı' : 'ilk sonuçlar bekleniyor'}</b>${PI && PI.n ? ` · takım gücü <b>${PI.n}</b> maçtan, ${PI.teams} takım` : ''}<br>Güncel ağırlıklar: ${w}${T ? `<br>Gol düzeyi ×${T.goalMult} · iç saha ×${T.homeMult}` : ''}${M && M.n ? `<br>Şimdiye kadar ${M.n} maç · favori isabeti ${pct(M.hit)}` : ''}</div>`;
     $('infoBody').innerHTML = how + '<p class="foot">Tahminler olasılıktır, kesinlik değildir. %60 favori, on maçın dördünde kazanamaz.</p>';
-    const tab = (t) => { $('infoTab').innerHTML = t === 'use' ? USE : HOW; $('infoBody').querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === t))); };
+    const tab = (t) => { $('infoTab').innerHTML = (t === 'use' ? USE : HOW) + '<p class="isig"><span lang="en">designed by</span> <b>Fatih Turna</b></p>'; $('infoBody').querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === t))); };
     $('infoBody').querySelector('.tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) tab(b.dataset.t); };
     tab('use');
     $('infoDlg').showModal();
