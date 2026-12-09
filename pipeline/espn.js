@@ -39,16 +39,17 @@ function oddsFrom(comp, summary) {
   for (const o of (summary && summary.pickcenter) || []) cands.push(o);
   for (const o of (summary && summary.odds) || []) cands.push(o);
   for (const o of cands) {
+    if (!o || typeof o !== 'object') continue;
     const ml = (side) => {
-      const a = o[side + 'TeamOdds'] || o[side] || {};
+      const a = o[side + 'TeamOdds'] || o[side] || {}; if (!a || typeof a !== 'object') return null;
       return american(a.moneyLine != null ? a.moneyLine : (a.close && a.close.odds) || (a.current && a.current.odds) || (a.open && a.open.odds));
     };
     const h = ml('home'), a = ml('away');
-    const dObj = o.drawOdds || o.draw || {};
+    const dObj = o.drawOdds || o.draw || {}; if (!dObj || typeof dObj !== 'object') continue;
     const d = american(dObj.moneyLine != null ? dObj.moneyLine : (dObj.close && dObj.close.odds) || (dObj.current && dObj.current.odds));
     if (!(h && a && d)) continue;
-    const line = num(o.overUnder != null ? o.overUnder : o.total && o.total.over && o.total.over.close && String(o.total.over.close.line || '').replace(/[ou]/i, ''));
-    const tot = o.total || {};
+    const line = num(o.overUnder != null ? o.overUnder : tot.over && tot.over.close && String(tot.over.close.line || '').replace(/[ou]/i, ''));
+    const tot = (o.total && typeof o.total === 'object') ? o.total : {};
     const over = american(o.overOdds != null ? o.overOdds : tot.over && tot.over.close && tot.over.close.odds);
     const under = american(o.underOdds != null ? o.underOdds : tot.under && tot.under.close && tot.under.close.odds);
     return { home: h, draw: d, away: a, line: line && isFinite(line) ? line : null, over, under, book: (o.provider && o.provider.name) || 'DraftKings' };
@@ -73,10 +74,8 @@ function fxFrom(ev, L, tzYmd, tzHm) {
 
 const addD = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 async function scoreboard(L, from, to, tzYmd, tzHm) {
-  let j = await get(`${BASE}${L.slug}/scoreboard?dates=${ymd8(from)}-${ymd8(to)}`, true);
-  let evs = j.events;
-  if (!evs) { // aralık desteklenmezse gün gün
-    evs = []; const seen = new Set();
+  { // ESPN futbolda tarih aralığı kabul etmiyor: gün gün
+    var evs = []; const seen = new Set();
     for (let d = from; d <= to; d = addD(d, 1)) {
       const k = await get(`${BASE}${L.slug}/scoreboard?dates=${ymd8(d)}`, true);
       for (const e of k.events || []) if (!seen.has(e.id)) { seen.add(e.id); evs.push(e); }
