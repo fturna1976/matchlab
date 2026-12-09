@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MatchLab">
 <title>MatchLab</title>
@@ -21,12 +21,13 @@
    COLOUR turf green field, chalk white lines, signal red for goals, ink
    TYPE Barlow Condensed (scoreboard) + Barlow
    LAYOUT laptop: board+timeline+controls+pitch left, odds+settings right; phone: chips, sticky board, controls, pitch, feed */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1410);--ink:light-dark(#0d1a13,#e8f1ec);--mute:light-dark(#5a6b62,#93a69b);--turf:#13703f;--turf2:#0f6236;--goal:#e8321e;--line:light-dark(#dfe6e2,#22322a);--panel:light-dark(#f3f7f5,#122019);--home:#1d6fd6;--away:#e8321e;--night:#0d1a13}
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#0d1a13;--mute:#5a6b62;--turf:#13703f;--turf2:#0f6236;--goal:#e8321e;--line:#dfe6e2;--panel:#f3f7f5;--home:#1d6fd6;--away:#e8321e;--night:#0d1a13}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1410;--ink:#e8f1ec;--mute:#93a69b;--line:#22322a;--panel:#122019}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;overflow-anchor:none}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:-.01em}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:-.01em}
 .band{padding:clamp(16px,3vw,40px) max(4vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 button{font:inherit;cursor:pointer}
@@ -40,7 +41,7 @@ button{font:inherit;cursor:pointer}
 #splash{position:fixed;inset:0;z-index:100;background:radial-gradient(circle at 50% 40%,#13284a,#0b1220 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;transition:opacity .5s}
 #splash.off{opacity:0;pointer-events:none}
 #splash svg{width:min(46vw,190px);height:auto}
-#splash b{font:700 30px "Barlow Condensed",Barlow,sans-serif;letter-spacing:.02em}
+#splash b{font:700 30px "Barlow Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.02em}
 #splash small{color:#9fb3c8;font-size:14px}
 #splash .seg{stroke-dasharray:0 195;animation:sfill 1.4s cubic-bezier(.2,.8,.2,1) forwards}
 #splash .s2{animation-delay:.22s}#splash .s3{animation-delay:.44s}
@@ -49,18 +50,18 @@ button{font:inherit;cursor:pointer}
 #splash .ballr{transform-origin:50px 50px;animation:sspin 5s linear infinite}
 @keyframes sspin{to{transform:rotate(360deg)}}
 .allb{flex:none;border:1px solid #ffe14a;background:rgba(255,225,74,.14);color:#ffe14a;border-radius:10px;padding:3px 10px;min-height:38px;line-height:1.1;text-align:left;cursor:pointer}
-.allb small{display:block;font-size:11px;color:#ffeaa0}.allb b{display:block;font:700 16px "Barlow Condensed",Barlow,sans-serif;white-space:nowrap}
+.allb small{display:block;font-size:11px;color:#ffeaa0}.allb b{display:block;font:700 16px "Barlow Condensed","Arial Narrow",system-ui,sans-serif;white-space:nowrap}
 #allDlg{border:0;border-radius:18px;padding:0;width:min(720px,96vw);max-width:96vw;max-height:92vh;color:var(--ink);background:var(--bg);box-shadow:0 20px 60px rgba(0,0,0,.45)}
 #allDlg::backdrop{background:rgba(5,10,20,.6)}
 #allDlg .ah{position:sticky;top:0;z-index:2;background:var(--night);color:#fff;padding:14px 56px 12px 16px}
-#allDlg .ah h2{margin:0;font:700 24px "Barlow Condensed",Barlow,sans-serif}
+#allDlg .ah h2{margin:0;font:700 24px "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
 #allDlg .ah p{margin:2px 0 0;color:#a9c3b4;font-size:13px}
 #allDlg .x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:16px}
 #allDlg .ab{padding:6px 10px 14px}
 #allDlg tbody tr{cursor:pointer}#allDlg tbody tr:active{background:var(--panel)}
 #allDlg .lgd{font-size:12px;color:var(--mute);margin:8px 4px 0}
 #splash .sig{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-style:normal;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:#7f93ad;opacity:0;animation:sigin 1s .7s forwards}
-#splash .sig span{display:block;margin-top:5px;font:600 15px "Barlow Condensed",Barlow,sans-serif;letter-spacing:.42em;background:linear-gradient(90deg,#22c55e,#ffe14a 55%,#f43f5e);-webkit-background-clip:text;background-clip:text;color:transparent}
+#splash .sig span{display:block;margin-top:5px;font:600 15px "Barlow Condensed","Arial Narrow",system-ui,sans-serif;letter-spacing:.42em;background:linear-gradient(90deg,#22c55e,#ffe14a 55%,#f43f5e);-webkit-background-clip:text;background-clip:text;color:transparent}
 @keyframes sigin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .sigf{background:radial-gradient(ellipse at 50% 0%,#151e31 0%,#080c16 72%);color:#8e9ab0;text-align:center;padding:40px 16px calc(34px + env(safe-area-inset-bottom));border-top:1px solid rgba(212,175,55,.18)}
 .sigf img{width:26px;height:26px;opacity:.85}
@@ -115,12 +116,13 @@ button{font:inherit;cursor:pointer}
 .pred .w3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
 .pred .w3 div{border-radius:10px;padding:6px 4px;text-align:center;background:var(--bg)}
 .pred .w3 div.top{background:var(--turf);color:#fff}
-.pred .w3 b{display:block;font:700 24px/1.05 "Barlow Condensed",sans-serif}
+.pred .w3 b{display:block;font:700 24px/1.05 "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
 .pred .w3 small{font-size:12px;opacity:.85;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pred .kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .pred .kv div{background:var(--bg);border-radius:10px;padding:5px 4px;text-align:center}
-.pred .kv b{display:block;font:700 18px/1.1 "Barlow Condensed",sans-serif}
+.pred .kv b{display:block;font:700 18px/1.1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
 .pred .kv small{font-size:11.5px;color:var(--mute);display:block}
+@media(max-width:360px){.pred .kv small{font-size:10px}.pred .kv b{font-size:16px}}
 .pred .hint{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.35}
 .hid{display:none!important}
 #infoDlg .tabs{display:flex;gap:6px;margin:10px 0 2px}
@@ -138,7 +140,7 @@ button{font:inherit;cursor:pointer}
 #infoBody h3 span{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--turf);color:#fff;font-size:14px;align-items:center;justify-content:center;flex:none}
 #infoBody p{margin:0 0 4px;font-size:15px;line-height:1.45}
 #infoBody .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}
-#infoBody .kp div{background:var(--panel);border-radius:10px;padding:8px;text-align:center}#infoBody .kp b{display:block;font:700 22px "Barlow Condensed",sans-serif}#infoBody .kp small{font-size:12px;color:var(--mute)}
+#infoBody .kp div{background:var(--panel);border-radius:10px;padding:8px;text-align:center}#infoBody .kp b{display:block;font:700 22px "Barlow Condensed","Arial Narrow",system-ui,sans-serif}#infoBody .kp small{font-size:12px;color:var(--mute)}
 #infoBody .learn{background:#0f1b15;color:#d9e8df;border-radius:12px;padding:10px 12px;margin-top:14px;font-size:14px;line-height:1.5}
 #infoBody .learn b{color:#7ee2a6}
 #infoBody .foot{color:var(--mute);font-size:13px;margin-top:12px}
@@ -148,7 +150,7 @@ button{font:inherit;cursor:pointer}
 @media(max-width:600px){.top p{display:none}}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px;scroll-snap-type:x mandatory}
 .chip{flex:none;scroll-snap-align:start;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:10px;padding:6px 12px;min-height:44px;text-align:left;line-height:1.15}
-.chip b{display:block;font-family:"Barlow Condensed";font-size:18px}
+.chip b{display:block;font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-size:18px}
 .chip small{color:#cfe6d8;font-size:13px}
 .chip[aria-pressed=true]{background:#fff;color:var(--turf2);border-color:#fff}
 .chip[aria-pressed=true] small{color:var(--turf2)}
@@ -161,12 +163,12 @@ button{font:inherit;cursor:pointer}
 .mode button{border:0;border-radius:999px;padding:0 14px;min-height:38px;font-weight:600;background:none;color:#d6eadf;white-space:nowrap}
 .mode button[aria-pressed=true]{background:#fff;color:var(--turf2)}
 /* lig sırası rozetleri, bölge renkleri */
-.rk{display:inline-block;min-width:2.1em;text-align:center;border-radius:6px;padding:1px 5px;font:700 15px/1.25 "Barlow Condensed",sans-serif;color:#fff;background:#5b6b63}
+.rk{display:inline-block;min-width:2.1em;text-align:center;border-radius:6px;padding:1px 5px;font:700 15px/1.25 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;color:#fff;background:#5b6b63}
 .rk.z8{background:#1f9d55}.rk.zp{background:#2a66c9}.rk.zo{background:#c8361f}
 .rk.o{opacity:.5}
 .rk.bump{animation:bump .9s}
 @keyframes bump{40%{transform:scale(1.4);box-shadow:0 0 0 4px rgba(255,225,74,.7)}}
-.toast{position:absolute;left:50%;top:6px;transform:translate(-50%,-160%);background:#ffe14a;color:#0d1a13;font:700 16px/1.2 "Barlow Condensed",sans-serif;padding:5px 14px;border-radius:999px;transition:transform .35s;white-space:nowrap;pointer-events:none;z-index:4;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.toast{position:absolute;left:50%;top:6px;transform:translate(-50%,-160%);background:#ffe14a;color:#0d1a13;font:700 16px/1.2 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;padding:5px 14px;border-radius:999px;transition:transform .35s;white-space:nowrap;pointer-events:none;z-index:4;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .toast.on{transform:translate(-50%,0)}
 .toast.dn{background:#ff8a78}
 body.night #one,body.night #oneSide,body.night .res{display:none}
@@ -183,7 +185,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
   <div class="hrow2"><button class="allb" id="allBtn" aria-label="Tüm tahminleri tek ekranda gör"><small>Tüm tahminler</small><b>▦ Tek ekran</b></button>
   <nav class="chips" id="chips" aria-label="Maç seç"></nav></div>
 </div></header>
-<dialog id="allDlg" aria-labelledby="allDT"><div class="ah"><h2 id="allDT">Tüm tahminler</h2><p id="allDS"></p><form method="dialog"><button class="x" aria-label="Kapat">✕</button></form></div><div class="ab"><div class="scroll"><table class="tbl" id="allT2"><thead></thead><tbody></tbody></table></div><p class="lgd">Yüzde olasılıklar · en yüksek 1-X-2 yeşil · Skor: en olası skor · Ü2,5: 2,5 üst · KG: karşılıklı gol. Satıra dokununca o maç açılır.</p></div></dialog>
+<dialog id="allDlg" aria-labelledby="allDT"><div class="ah"><h2 id="allDT">Tüm tahminler</h2><p id="allDS"></p><form method="dialog"><button class="x" aria-label="Kapat">✕</button></form></div><div class="ab"><div class="scroll"><table class="tbl" id="allT2"><thead></thead><tbody></tbody></table></div><p class="lgd">Yüzde olasılıklar · en yüksek 1-X-2 yeşil · İY / MS skor: en olası ilk yarı ve maç skoru · Ü2,5: 2,5 üst · KG: karşılıklı gol. Satıra dokununca o maç açılır.</p></div></dialog>
 <dialog id="infoDlg" aria-labelledby="infoT"><form method="dialog"><button class="x" aria-label="Kapat">✕</button></form><div id="infoBody"></div></dialog>
 
 <style>
@@ -192,10 +194,10 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
 .head{position:relative}
 .board{background:var(--night);color:#fff;border-radius:14px 14px 0 0;padding:10px 12px 8px}
 .b1{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
-.b1 .t{font-family:"Barlow Condensed";font-size:clamp(19px,3vw,28px);font-weight:700;line-height:1.05}
+.b1 .t{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-size:clamp(19px,3vw,28px);font-weight:700;line-height:1.05}
 .b1 .t.r{text-align:right}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle}
-.sc{font-family:"Barlow Condensed";font-size:clamp(38px,6vw,54px);font-weight:700;line-height:1;text-align:center}
+.sc{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-size:clamp(38px,6vw,54px);font-weight:700;line-height:1;text-align:center}
 .sc.pop{animation:pop .6s}
 @keyframes pop{30%{transform:scale(1.25);color:#ffe14a}}
 .clock{display:block;text-align:center;font-size:14px;font-weight:600;color:#9fe0b8}
@@ -225,7 +227,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
 .mini .mn.me{background:rgba(255,225,74,.2);color:#fff;font-weight:600}
 .mini .mn.c8{box-shadow:inset 0 1px 0 #1f9d55}.mini .mn.c24{box-shadow:inset 0 1px 0 #c8361f}
 .mini .mn .p{font-weight:700;text-align:right}.mini .mn .av{text-align:right;color:#8fa89a;font-size:12px}
-.mini .mn .ps{font:700 14px "Barlow Condensed",sans-serif;text-align:right}
+.mini .mn .ps{font:700 14px "Barlow Condensed","Arial Narrow",system-ui,sans-serif;text-align:right}
 .mini .mn .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mini .up{color:#5fd68f;font-size:10.5px;font-weight:700}.mini .dn{color:#ff8a78;font-size:10.5px;font-weight:700}
 .mini .mgap{text-align:center;color:#5f7a6c;height:11px;line-height:6px;font-size:12px}
@@ -282,19 +284,19 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
 .nhead{position:relative;padding-bottom:6px}
 .nb{background:var(--night);color:#fff;border-radius:14px;padding:8px 10px 8px 12px;position:relative;overflow:hidden}
 .nrow{display:flex;align-items:center;gap:6px}
-.nb .clk{flex:1;font:700 clamp(21px,4vw,32px)/1.1 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb .clk{flex:1;font:700 clamp(21px,4vw,32px)/1.1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib{min-height:40px;border-radius:10px;border:0;padding:0 12px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:#24362c;color:#fff}
 .ib.go{background:var(--goal)}.ib:disabled{opacity:.45}
 .ib svg{width:14px;height:14px;fill:currentColor}
 .nb .sum{font-size:13.5px;color:#cfe0d6;margin-top:4px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .nb .sum b{font-weight:600}.nb .sum .u{color:#7ee2a6}.nb .sum .d{color:#ff8a78}
-.slot{font:700 13px "Barlow Condensed",sans-serif;color:var(--mute);margin:6px 2px 3px;text-transform:uppercase;letter-spacing:.05em}
+.slot{font:700 13px "Barlow Condensed","Arial Narrow",system-ui,sans-serif;color:var(--mute);margin:6px 2px 3px;text-transform:uppercase;letter-spacing:.05em}
 .ngrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
 @media(max-width:860px){.ngrid{grid-template-columns:minmax(0,1fr)}}
 .mc{display:grid;grid-template-columns:2.7em 2em minmax(0,1fr) 1.1em .5em 1.1em minmax(0,1fr) 2em;gap:4px;align-items:center;min-height:31px;padding:2px 6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--ink);width:100%;text-align:left}
-.mc b{font:700 16px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc b{font:700 16px/1.1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mc .hn{text-align:right}
-.mc .g{font:700 19px/1 "Barlow Condensed",sans-serif;text-align:center}
+.mc .g{font:700 19px/1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;text-align:center}
 .mc .dash{text-align:center;color:var(--mute)}
 .mc .mm{font-size:12px;font-weight:700;color:var(--mute);white-space:nowrap}
 .mc .rk{font-size:13px;min-width:0;padding:1px 2px}
@@ -357,7 +359,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
 @keyframes ring{50%{box-shadow:0 0 0 8px rgba(255,225,74,.6)}}
 .pl b.ball{position:absolute;top:-7px;right:-9px;background:#fff;color:#111;font-size:10px;line-height:15px;min-width:15px;border-radius:8px;text-align:center;padding:0 2px}
 .pl em{font-style:normal;font-size:10.5px;background:#ffe14a;color:#111;border-radius:4px;padding:0 3px;line-height:1.3}
-.ov{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#fff;opacity:0;pointer-events:none;transition:opacity .25s;font-family:"Barlow Condensed";font-weight:700;line-height:1.05;padding:12px}
+.ov{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#fff;opacity:0;pointer-events:none;transition:opacity .25s;font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-weight:700;line-height:1.05;padding:12px}
 .ov.on{opacity:1}
 .ov.g{background:rgba(232,50,30,.62);font-size:clamp(34px,7vw,64px)}
 .ov.g small,.ov.p small{display:block;font-size:clamp(18px,3vw,26px);font-weight:600}
@@ -366,7 +368,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
 .feed{margin:10px 0 0;padding:0;list-style:none;max-height:300px;overflow:auto;font-size:15px;border-top:1px solid var(--line)}
 .feed:empty{display:none}
 .feed li{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
-.feed .m{font-family:"Barlow Condensed";font-weight:700;color:var(--mute)}
+.feed .m{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-weight:700;color:var(--mute)}
 .feed .g{font-weight:600}
 .feed .w{color:var(--mute)}
 .feed li.sep{background:var(--panel);font-weight:600}
@@ -400,7 +402,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
 .side .note{color:var(--mute);margin:0 0 12px;font-size:15px}
 .big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 12px;transition:opacity .2s}
 .big div{background:var(--panel);border-radius:12px;padding:10px;text-align:center}
-.big b{display:block;font-family:"Barlow Condensed";font-size:clamp(28px,4vw,40px);line-height:1}
+.big b{display:block;font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-size:clamp(28px,4vw,40px);line-height:1}
 .big small{color:var(--mute);font-size:13px}
 .big .lead{background:var(--turf2);color:#fff}.big .lead small{color:#d6eadf}
 .stale{opacity:.35}
@@ -420,7 +422,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
 .ltw{max-height:min(74vh,940px);overflow:auto;border-radius:8px;overscroll-behavior:contain}
 .lt{--rh:26px;position:relative;height:calc(36*var(--rh))}
 .lt .r{position:absolute;left:0;right:0;top:0;height:var(--rh);font-size:14px;transition:transform .9s cubic-bezier(.2,.8,.2,1);z-index:1;border-radius:6px}
-.lt .pos{font:700 15px "Barlow Condensed",sans-serif;text-align:right}
+.lt .pos{font:700 15px "Barlow Condensed","Arial Narrow",system-ui,sans-serif;text-align:right}
 .lt .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lt .r>span:nth-child(n+4),.lt .r>b{text-align:right}
 .lt .r.tn .nm{font-weight:600}
@@ -429,8 +431,8 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
 .cbar{position:fixed;top:0;left:0;right:0;z-index:30;background:var(--night);color:#fff;padding:calc(6px + env(safe-area-inset-top)) max(4vw,12px) 7px;transform:translateY(-110%);transition:transform .22s;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
 .cbar.on{transform:none}
 .cbr{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:8px}
-.cbr .tm{font:700 18px "Barlow Condensed",sans-serif;white-space:nowrap}
-.cbr .sc2{font:700 26px/1 "Barlow Condensed",sans-serif;margin:0 4px;white-space:nowrap}
+.cbr .tm{font:700 18px "Barlow Condensed","Arial Narrow",system-ui,sans-serif;white-space:nowrap}
+.cbr .sc2{font:700 26px/1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;margin:0 4px;white-space:nowrap}
 .cbr .mn2{font-size:13px;font-weight:600;color:#9fe0b8;white-space:nowrap}
 .cbr .sp{flex:1}
 .cbr .rk{font-size:13px;min-width:1.9em}
@@ -443,7 +445,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
 .lt .r.fl{animation:flu 1.6s}
 @keyframes flu{0%,25%{background:rgba(255,225,74,.95)}}
 .lt .up{color:#1f9d55;font-size:11px;font-weight:700}.lt .dn{color:#c8361f;font-size:11px;font-weight:700}
-.lc{display:inline-block;margin-left:6px;font:700 12px/1.45 "Barlow Condensed",sans-serif;color:#fff;border-radius:4px;padding:0 4px;vertical-align:1px}
+.lc{display:inline-block;margin-left:6px;font:700 12px/1.45 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;color:#fff;border-radius:4px;padding:0 4px;vertical-align:1px}
 .lc.W{background:#1f9d55}.lc.D{background:#7d8a83}.lc.L{background:#c8361f}
 .zb{position:absolute;left:0;right:0}
 .zb.z8{top:0;height:calc(8*var(--rh));background:rgba(31,157,85,.13);border-left:4px solid #1f9d55}
@@ -495,7 +497,7 @@ body.night .ltw{max-height:none}
 .row .k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .scores div{border:1px solid var(--line);border-radius:10px;padding:6px;text-align:center}
-.scores b{display:block;font-family:"Barlow Condensed";font-size:24px;line-height:1.1}
+.scores b{display:block;font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-size:24px;line-height:1.1}
 .scores small{color:var(--mute);font-size:13px}
 .scores .top1{background:var(--turf2);color:#fff;border-color:var(--turf2)}.scores .top1 small{color:#d6eadf}
 .kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;font-size:15px}
@@ -538,7 +540,7 @@ body.night .ltw{max-height:none}
 .perf .sub,.upc .sub{color:var(--mute);margin:0 0 14px}
 .pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin-bottom:16px}
 .pk div{background:var(--bg);border-radius:12px;padding:10px 12px}
-.pk b{display:block;font:700 clamp(24px,3.5vw,32px)/1.1 "Barlow Condensed",sans-serif}
+.pk b{display:block;font:700 clamp(24px,3.5vw,32px)/1.1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
 .pk small{color:var(--mute);font-size:13px;line-height:1.3;display:block}
 .pk .vs{font-size:13px;color:var(--mute)}
 .pk .better{color:#1f9d55;font-weight:600}.pk .worse{color:var(--goal);font-weight:600}
@@ -795,17 +797,17 @@ function predCard() {
   const w = [[m.home.name, r.w[0]], ['Beraberlik', r.w[1]], [m.away.name, r.w[2]]];
   $('pred').innerHTML = `<div class="ph"><b>Modelin tahmini</b><span>50.000 simülasyon${m.lineup === 'resmi' ? ' · resmî 11' : ''}</span></div>
     <div class="w3">${w.map(([k, v]) => `<div class="${v === mx ? 'top' : ''}"><b class="num">${p0(v)}</b><small>${esc(k)}</small></div>`).join('')}</div>
-    <div class="kv"><div><b class="num">${esc(r.ft.slice(0, 2).map((x) => x[0]).join(' · '))}</b><small>en olası skor</small></div><div><b>${['1', 'X', '2'][hwi]} <span class="num" style="font-size:14px">${p0(r.hw[hwi])}</span></b><small>ilk yarı</small></div><div><b class="num">${p0(r.o25)}</b><small>2,5 üst</small></div><div><b class="num">${p0(r.btts)}</b><small>karşılıklı gol</small></div></div>
+    <div class="kv"><div><b class="num">${esc(r.ht[0][0])}</b><small>İY skoru</small></div><div><b class="num">${esc(r.ft[0][0])}</b><small>maç skoru</small></div><div><b class="num">${p0(r.o25)}</b><small>2,5 üst</small></div><div><b class="num">${p0(r.btts)}</b><small>karşılıklı gol</small></div></div>
     <p class="hint">Asıl tahmin bu kart. Aşağıdaki <b>Maçı izle</b>, bu olasılıklardan rastgele tek bir maç oynatır; her izleme farklı biter.</p>`;
 }
 function allTable() {
   const day = MS[cur].day, hasRes = MS.some((m) => m.day === day && m.result), p0 = (x) => Math.round(100 * x);
-  $('allT').querySelector('thead').innerHTML = `<tr><th>Maç</th>${hasRes ? '<th>Sonuç</th>' : ''}<th class="n">1</th><th class="n">X</th><th class="n">2</th><th class="iy">İY</th><th>Skor</th><th class="n">Ü2,5</th><th class="n">KG</th></tr>`;
+  $('allT').querySelector('thead').innerHTML = `<tr><th>Maç</th>${hasRes ? '<th>Sonuç</th>' : ''}<th class="n">1</th><th class="n">X</th><th class="n">2</th><th class="iy">İY skor</th><th>MS skor</th><th class="n">Ü2,5</th><th class="n">KG</th></tr>`;
   $('allTitle').textContent = `${day} · bütün maçların tahmini`;
   $('allT').querySelector('tbody').innerHTML = MS.map((m, i) => {
     if (m.day !== day) return '';
     const r = preRow(m), mx = Math.max(...r.w), c = (x) => (x === mx ? ' class="n num best"' : ' class="n num"');
-    return `<tr data-i="${i}"><td><span class="lg">${esc(m.time)} ${esc(m.home.name)} – ${esc(m.away.name)}</span><span class="sm num">${esc(m.home.short)}–${esc(m.away.short)}</span></td>${hasRes ? `<td class="num"><b>${esc((m.result || '').split(' ')[0])}</b></td>` : ''}<td${c(r.w[0])}>${p0(r.w[0])}</td><td${c(r.w[1])}>${p0(r.w[1])}</td><td${c(r.w[2])}>${p0(r.w[2])}</td><td class="num iy">${esc(pickHT(r.ht, r.hw))}</td><td class="num">${esc((r.ft[0] || [''])[0])}</td><td class="n num">${p0(r.o25)}</td><td class="n num">${p0(r.btts)}</td></tr>`;
+    return `<tr data-i="${i}"><td><span class="lg">${esc(m.time)} ${esc(m.home.name)} – ${esc(m.away.name)}</span><span class="sm num">${esc(m.home.short)}–${esc(m.away.short)}</span></td>${hasRes ? `<td class="num"><b>${esc((m.result || '').split(' ')[0])}</b></td>` : ''}<td${c(r.w[0])}>${p0(r.w[0])}</td><td${c(r.w[1])}>${p0(r.w[1])}</td><td${c(r.w[2])}>${p0(r.w[2])}</td><td class="num iy">${esc(r.ht[0][0])}</td><td class="num">${esc((r.ft[0] || [''])[0])}</td><td class="n num">${p0(r.o25)}</td><td class="n num">${p0(r.btts)}</td></tr>`;
   }).join('');
   const T2 = $('allT2'); T2.querySelector('thead').innerHTML = $('allT').querySelector('thead').innerHTML; T2.querySelector('tbody').innerHTML = $('allT').querySelector('tbody').innerHTML;
   const nM = MS.filter((m) => m.day === day).length; $('allDS').textContent = `${day} · ${nM} maç · her biri 50.000 simülasyon`;
