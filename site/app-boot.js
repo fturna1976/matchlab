@@ -102,7 +102,6 @@
       <li><b>Üstteki kısaltmalar</b> günün maçları. Birine dokun, o maç açılır. <b>✓11</b>: resmî kadro işlendi. <b>⚠</b>: resmî 11 sonrası tahmin belirgin değişti (sarı şerit de çıkar).</li>
       <li><b>"Modelin tahmini" kartı</b> asıl sonuçtur: 1-X-2, en olası skor, ilk yarı, 2,5 üst ve karşılıklı gol olasılıkları.</li>
       <li><b>Maçı izle</b>: olası bir maçı dakika dakika canlı izlersin; skor, lig sırası ve puan tablosu anlık değişir. Her izleme farklı biter, tahmin değildir.</li>
-      <li><b>Tek maç / Tüm maçlar</b>: "Tüm maçlar"da günün bütün maçları aynı anda oynar, puan tablosu canlı kayar.</li>
       <li><b>Sahadaki oyuncuya dokunursan</b> onu kadrodan çıkarırsın (ör. son dakika sakatlık haberi); izleme buna göre oynar.</li>
       <li><b>Aşağı kaydır</b>: maçın önemi, puan durumu, bütün maçların tablosu ve en altta <b>Başarı karnesi</b>.</li></ol>`;
     const HOW = `<div class="kp"><div><b>50.000</b><small>simülasyon / maç</small></div><div><b>4</b><small>bağımsız veri kaynağı</small></div><div><b>Her gece</b><small>kendi kendine öğrenir</small></div></div>
