@@ -53,11 +53,17 @@
     toggle() { on = !on; try { localStorage.setItem('ml_sound', on ? 'on' : 'off'); } catch (e) {} if (on) SFX.intro(); return on; },
     intro() { go(() => { const t = now(); whoosh(t); pad(t + 0.25, [392, 587.3, 784], 2.2, 0.03); ding(t + 0.85, 1174.7, 0.03); ding(t + 1.05, 1568, 0.02); introDone = true; }); },
     whistle() {}, goal() {}, cheer() {}, // maç sırasında ses yok (bilerek)
+    // iPhone/Safari sesi ancak bir dokunuştan sonra açar: açılışta çalamazsa ilk dokunuşta (zaman sınırı yok) bir kez çalar.
     autoIntro() {
       if (!on) return; const c = ac(); if (!c) return;
       if (c.state === 'running') { SFX.intro(); return; }
-      const once = () => { window.removeEventListener('pointerdown', once, true); if (!introDone) SFX.intro(); };
-      window.addEventListener('pointerdown', once, true); setTimeout(() => window.removeEventListener('pointerdown', once, true), 6000);
+      const EV = ['touchend', 'click', 'keydown'];
+      const once = () => {
+        EV.forEach((e) => window.removeEventListener(e, once, true));
+        try { const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {} // iOS ses kilidini açar
+        if (!introDone) SFX.intro();
+      };
+      EV.forEach((e) => window.addEventListener(e, once, true));
     },
   };
   window.ML_SFX = SFX;
