@@ -44,7 +44,14 @@
           m.day = lab; m.tkey = key; m.lgName = L.name; m.lgShort = L.short;
           m.home.code = m.home.short; m.away.code = m.away.short;
           if (m.result && m.result.ft && m.result.ft[0] != null) { m.res = m.result.ft; m.result = `${m.res.join('-')}${m.result.ht ? ` (İY ${m.result.ht.join('-')})` : ''}`; } else m.result = null;
-          m.note = (m.lineup === 'resmi' ? 'Resmî 11 işlendi. ' : m.lineup === 'muhtemel' ? 'Kadro: son Avrupa maçının 11\'i (muhtemel), sakat/cezalılar düşüldü. ' : '') + (m.note || '');
+          const ch = d.changes && d.changes[m.id];
+          if (ch) {
+            m.change = ch;
+            const p3 = (w) => w.map((x) => Math.round(100 * x)).join('/');
+            const lu = (x, t) => (x && (x.out.length || x.in.length) ? `${t}: ${x.out.length ? 'yedekte/yok ' + x.out.join(', ') : ''}${x.in.length ? (x.out.length ? '; ' : '') + 'ilk 11\'de ' + x.in.join(', ') : ''}. ` : '');
+            m.note = `${ch.big ? '⚠ Kayda değer değişiklik. ' : ''}Resmî 11 sonrası 1/X/2: %${p3(ch.from)} → %${p3(ch.to)}${ch.ftFrom !== ch.ftTo ? `, en olası skor ${ch.ftFrom} → ${ch.ftTo}` : ''}. ` + lu(ch.lineup.home, m.home.short) + lu(ch.lineup.away, m.away.short) + (m.note || '');
+          }
+          m.note = (m.lineup === 'resmi' ? 'Resmî 11 işlendi. ' : m.lineup === 'muhtemel' ? 'Kadro: son Avrupa maçının 11\'i (muhtemel). ' : '') + (m.note || '');
           PRE.K[m.id] = R.K; PRE.results.push({ id: m.id, ...R }); MS.push(m);
         }
       }
@@ -96,14 +103,41 @@
       <h3><span>4</span>Kendi kendine öğrenme</h3><p>Her maçtan sonra üç şey güncellenir: <b>takım güçleri</b> (beklenen ile gerçek gol farkı kadar düzeltilir), <b>kaynak ağırlıkları</b> (geçmişte hangisi daha isabetliyse onun sözü artar) ve <b>kalibrasyon</b> (genel gol düzeyi ve iç saha avantajı). Ani savrulmayı önlemek için değişiklikler kademeli yapılır.</p>
       <h3><span>5</span>Dürüst karne</h3><p>Her tahmin maçtan önce kilitlenir ve sonuçla puanlanır. Ölçüt, yenmesi en zor rakip olan bahis piyasası. Başarı karnesi sayfanın en altında.</p>
       <div class="learn">Öğrenme durumu: <b>${T ? T.n + ' maçtan ders çıkarıldı' : 'ilk maçlar bekleniyor'}</b>${PI && PI.n ? ` · pi-rating <b>${PI.n}</b> Avrupa maçı, ${PI.teams} takım` : ''}<br>Güncel ağırlıklar: ${w}${T ? `<br>Gol düzeyi ×${T.goalMult} · iç saha ×${T.homeMult}` : ''}${M && M.n ? `<br>Şimdiye kadar ${M.n} maç · favori isabeti ${pct(M.hit)}` : ''}</div>
+      ${'Notification' in window && Notification.permission !== 'granted' ? '<p><button id="notifBtn" style="border:0;border-radius:999px;background:var(--turf);color:#fff;padding:8px 14px;font-weight:600;margin-top:10px">🔔 Tahmin değişince bildirim gönder</button></p>' : ''}
       <p class="foot">Tahminler olasılıktır, kesinlik değildir. %60 favori, on maçın dördünde kazanamaz.</p>`;
     $('infoDlg').showModal();
+    const nb = $('notifBtn'); if (nb) nb.onclick = () => Notification.requestPermission().then((r) => { nb.textContent = r === 'granted' ? '✓ Bildirimler açık (uygulama açıkken)' : 'Bildirim izni verilmedi'; });
   }
   function wireUi() {
     $('infoBtn').addEventListener('click', info);
     const sb = $('sndBtn'), paint = () => { sb.textContent = window.ML_SFX && ML_SFX.on ? '🔊' : '🔇'; };
     paint(); sb.addEventListener('click', () => { if (window.ML_SFX) ML_SFX.toggle(); paint(); });
     if (window.ML_SFX) ML_SFX.autoIntro();
+  }
+  let IDXU = null;
+  function alerts(idx, fresh) {
+    const A = (idx.alerts || []), bar = $('alertBar');
+    if (!A.length && !fresh) { bar.hidden = true; return; }
+    const p3 = (w) => w.map((x) => Math.round(100 * x)).join('/');
+    bar.innerHTML = (fresh ? '<b>Yeni veri geldi.</b> ' : '') + (A.length ? `<b>⚠ Tahmin güncellendi (resmî 11):</b>` + A.map((a) => `<button class="al" data-id="${esc(a.id)}">${esc(a.match)}: %${p3(a.from)} → %${p3(a.to)}${a.ftFrom !== a.ftTo ? ` · skor ${esc(a.ftFrom)} → ${esc(a.ftTo)}` : ''}</button>`).join('') : '')
+      + (fresh ? '<button id="reloadBtn">Yenile</button>' : '') + '<button id="alClose">Kapat</button>';
+    bar.hidden = false;
+    bar.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'reloadBtn') location.reload();
+      else if (b.id === 'alClose') bar.hidden = true;
+      else if (b.dataset.id) { const c = document.querySelector(`.chip[data-i]`) && [...document.querySelectorAll('.chip')].find((x) => window.__MS && window.__MS[+x.dataset.i] && window.__MS[+x.dataset.i].id === b.dataset.id); if (c) c.click(); }
+    };
+  }
+  async function poll() {
+    try {
+      const idx = await getJSON('index.json'); IDXU = idx.updated;
+      if (IDXU && idx.updated !== IDXU) {
+        alerts(idx, true);
+        if ('Notification' in window && Notification.permission === 'granted' && (idx.alerts || []).length) new Notification('MatchLab: tahmin güncellendi', { body: idx.alerts.map((a) => a.match).join(', '), icon: 'icons/icon-192.png' });
+        IDXU = idx.updated;
+      }
+    } catch (e) {}
   }
   async function boot() {
     wireUi();
@@ -116,6 +150,7 @@
       const upd = idx.updated ? new Date(idx.updated).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
       $('sub').textContent = `Şampiyonlar Ligi ve Avrupa Ligi · veri güncellemesi ${upd}`;
       if (!todayN || !todayN.n) { $('empty').hidden = false; $('empty').textContent = 'Bugün Şampiyonlar Ligi / Avrupa Ligi maçı yok. Aşağıda son maç gecesi ve sıradaki maçlar var.'; upcoming(idx.upcoming); }
+      window.__MS = D.MS; alerts(idx, false); setInterval(poll, 180000);
       if (D.MS.length) APP(D); else document.querySelectorAll('main.band,.band.res,.band.all').forEach((e) => { e.hidden = true; });
       hideSplash();
       PERF = await getJSON('perf.json').catch(() => null); perf(PERF);

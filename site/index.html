@@ -75,6 +75,10 @@ button{font:inherit;cursor:pointer}
 .hrow2 .chips{flex:1;min-width:0;padding:0}
 .chips .chip{min-height:38px;padding:3px 10px}
 .chips .chip small{font-size:11px}.chips .chip b{font-size:16px!important}
+.alertbar{margin-top:8px;background:#ffe14a;color:#0d1a13;border-radius:12px;padding:8px 10px;font-size:14px;line-height:1.35}
+.alertbar b{font-weight:700}.alertbar button{border:0;background:#0d1a13;color:#ffe14a;border-radius:999px;padding:4px 10px;font-weight:600;margin:4px 6px 0 0;min-height:30px}
+.alertbar .al{display:block;width:100%;text-align:left;background:none;color:#0d1a13;padding:2px 0;margin:0;font-weight:500;min-height:0}
+.chip .chg{color:#a3361f;font-weight:700}
 #infoDlg{border:0;border-radius:18px;padding:0;max-width:min(560px,94vw);max-height:86vh;color:var(--ink);background:var(--bg);box-shadow:0 20px 60px rgba(0,0,0,.45)}
 #infoDlg::backdrop{background:rgba(5,10,20,.6)}
 #infoDlg .x{position:sticky;top:8px;float:right;margin:8px 8px 0 0;width:36px;height:36px;border-radius:50%;border:0;background:var(--panel);font-size:16px;z-index:2}
@@ -125,6 +129,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
       <button class="hb" id="sndBtn" aria-label="Ses aç/kapat">🔊</button><button class="hb hbi" id="infoBtn" aria-label="MatchLab nasıl çalışır">i</button></div></div>
   <p id="sub">Şampiyonlar Ligi ve Avrupa Ligi · her gün otomatik güncellenir</p>
   <div class="empty" id="empty" hidden></div>
+  <div class="alertbar" id="alertBar" hidden></div>
   <div class="days" id="days" role="tablist" aria-label="Gün seç" hidden></div>
   <div class="hrow2"><div class="mode" id="mode" role="group" aria-label="Görünüm"><button data-m="one" aria-pressed="true">⚽ Tek</button><button data-m="night" aria-pressed="false">🌙 Gece</button></div>
   <nav class="chips" id="chips" aria-label="Maç seç"></nav></div>
@@ -643,7 +648,7 @@ function chips() {
   const sel = $('daysel'); sel.innerHTML = DAYS.map((d) => `<option ${d === day ? 'selected' : ''} value="${esc(d)}">${esc(d)}</option>`).join('');
   sel.hidden = DAYS.length < 2; $('dayl').hidden = DAYS.length >= 2; $('dayl').textContent = day;
   sel.onchange = () => { const b = [...$('days').querySelectorAll('.day')].find((x) => x.dataset.d === sel.value); if (b) b.click(); };
-  $('chips').innerHTML = MS.map((m, i) => m.day !== day ? '' : `<button class="chip" aria-pressed="${i === cur}" data-i="${i}"><small>${esc(m.time)} · ${esc(m.lgShort)}${m.lineup === 'resmi' ? ' · ✓11' : ''}</small><b>${esc(m.home.short)} – ${esc(m.away.short)}</b>${m.result ? `<span class="res">${esc(m.result.split(' ')[0])}</span>` : ''}</button>`).join('');
+  $('chips').innerHTML = MS.map((m, i) => m.day !== day ? '' : `<button class="chip" aria-pressed="${i === cur}" data-i="${i}"><small>${esc(m.time)} · ${esc(m.lgShort)}${m.lineup === 'resmi' ? ' · ✓11' : ''}${m.change && m.change.big ? ' <span class="chg">⚠</span>' : ''}</small><b>${esc(m.home.short)} – ${esc(m.away.short)}</b>${m.result ? `<span class="res">${esc(m.result.split(' ')[0])}</span>` : ''}</button>`).join('');
 }
 
 function formation(team, side) {

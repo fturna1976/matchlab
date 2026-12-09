@@ -1,6 +1,6 @@
 // Pi-rating (Constantinou & Fenton): her maçtan sonra kendini güncelleyen takım gücü.
 // Her takımın ayrı iç saha ve deplasman puanı vardır; beklenen gol farkı ile gerçekleşen arasındaki hata kadar düzeltilir.
-const B = 10, CC = 3, LR = 0.06, GAMMA = 0.7; // LR: öğrenme hızı (az maç olduğu için klasik 0.035'ten yüksek)
+const B = 10, CC = 3, LR = 0.045, GAMMA = 0.7; // LR: öğrenme hızı
 const psi = (r) => Math.sign(r) * (Math.pow(B, Math.abs(r) / CC) - 1);
 const psiInv = (e) => CC * Math.log10(1 + e);
 
@@ -8,9 +8,10 @@ function expectedGD(P, h, a) {
   const H = P.teams[h] || { h: 0, a: 0 }, A = P.teams[a] || { h: 0, a: 0 };
   return psi(H.h) - psi(A.a);
 }
-function update(P, h, a, hg, ag) {
+function update(P, h, a, hg, ag, prior = {}) {
   const T = P.teams;
-  T[h] = T[h] || { h: 0, a: 0, n: 0 }; T[a] = T[a] || { h: 0, a: 0, n: 0 };
+  if (!T[h]) { const v = prior[h] || 0; T[h] = { h: v, a: v * 0.9, n: 0 }; }
+  if (!T[a]) { const v = prior[a] || 0; T[a] = { h: v, a: v * 0.9, n: 0 }; }
   const gd = hg - ag, e = gd - expectedGD(P, h, a), w = Math.sign(e) * psiInv(Math.abs(e));
   const dh = w * LR, da = -w * LR;
   T[h].h += dh; T[h].a += dh * GAMMA; T[a].a += da; T[a].h += da * GAMMA;

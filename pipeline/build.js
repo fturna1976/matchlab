@@ -123,24 +123,31 @@ function makeMatch(f, ctx, lineups, official) {
 // ---------- pi-rating öğrenmesi ----------
 async function piSync(date) {
   let P = rd('pi.json', null);
-  if (!P || P.v !== 2) P = { v: 2, teams: {}, seen: {}, last: null, n: 0, err: 0 };
-  const start = P.last || `${C.SEASON}-06-20`, yest = addDays(date, -1);
+  if (!P || P.v !== 3) P = { v: 3, teams: {}, seen: {}, last: null, n: 0, err: 0, leagues: {} };
+  const start = P.last || `${C.SEASON}-07-01`, yest = addDays(date, -1);
   const range = (a, b) => { const o = []; for (let d = a; d <= b; d = addDays(d, 1)) o.push(d); return o; };
-  let evs = [];
-  for (const slug of C.PI_SLUGS) {
-    const qual = /_qual$/.test(slug);
-    let days = (await API.calendar(slug)).filter((d) => d >= start && d <= yest);
-    // takvim eksikse gün gün tara (ilk kurulumda bir kez; sonra yalnızca son günler)
-    if (!qual && (days.length < 5 || P.last)) days = range(P.last ? start : (start > `${C.SEASON}-09-01` ? start : `${C.SEASON}-09-01`), yest);
-    for (const d of days) evs = evs.concat(await API.results(slug, d));
-  }
+  const prior = {}, evs = [];
+  const scan = async (slug, isDom) => {
+    const cal = await API.calendar(slug); if (!cal.valid) return;
+    let days = cal.filter((d) => d >= start && d <= yest);
+    if (P.last) days = range(start, yest); // günlük artış: yalnızca son günler
+    else if (!/_qual$/.test(slug) && days.length < 20) days = range(start, yest).filter((d) => !isDom || [0, 5, 6, 1].includes(new Date(d + 'T12:00:00Z').getUTCDay()));
+    let k = 0;
+    for (const d of days) for (const e of await API.results(slug, d)) {
+      evs.push(e); k++;
+      if (isDom) { if (prior[e.h] == null) prior[e.h] = C.DOMESTIC[slug]; if (prior[e.a] == null) prior[e.a] = C.DOMESTIC[slug]; }
+    }
+    P.leagues[slug] = (P.leagues[slug] || 0) + k;
+  };
+  for (const slug of Object.keys(C.DOMESTIC)) await scan(slug, true);
+  for (const slug of C.PI_SLUGS) await scan(slug, false);
   evs.sort((a, b) => a.ts - b.ts);
   let k = 0;
-  for (const e of evs) { if (P.seen[e.id] || !isFinite(e.hg) || !isFinite(e.ag)) continue; PI.update(P, e.h, e.a, e.hg, e.ag); P.seen[e.id] = 1; k++; }
+  for (const e of evs) { if (P.seen[e.id] || !isFinite(e.hg) || !isFinite(e.ag)) continue; PI.update(P, e.h, e.a, e.hg, e.ag, prior); P.seen[e.id] = 1; k++; }
   P.last = yest; P.updated = NOW.toISOString();
   wr('pi.json', P);
   log(`Pi-rating: ${k} yeni maç öğrenildi, toplam ${P.n}, takım ${Object.keys(P.teams).length}`);
-  API.stats.log.push(`Pi-rating: +${k} maç (toplam ${P.n})`);
+  API.stats.log.push(`Pi-rating: +${k} maç (toplam ${P.n}) · ligler ${Object.entries(P.leagues).filter(([, v]) => v).map(([l, v]) => l + ':' + v).join(' ')}`);
   return P;
 }
 
@@ -240,6 +247,17 @@ async function lineupsRun(date, state) {
     m.home.anchorXI = old.home.anchorXI || old.home.xi; m.away.anchorXI = old.away.anchorXI || old.away.xi;
     m.home.out = old.home.out; m.away.out = old.away.out;
     const res = runSims(m, 2000 + (m.fid % 1000));
+    const prev = day.results[m.id];
+    if (prev) {
+      const dmax = Math.max(...res.w.map((x, j) => Math.abs(x - prev.w[j]))), fav = (w) => w.indexOf(Math.max(...w));
+      const names = (xi) => new Set((xi || []).map((p) => p.n));
+      const diff = (t) => { const A = names(t.anchorXI), O = names(t.xi); return { out: [...A].filter((n) => !O.has(n)), in: [...O].filter((n) => !A.has(n)) }; };
+      const ch = { t: NOW.toISOString(), reason: 'Resmî 11 açıklandı', from: prev.w, to: res.w, ftFrom: prev.ft[0] && prev.ft[0][0], ftTo: res.ft[0] && res.ft[0][0],
+        o25: [prev.o25, res.o25], lineup: { home: diff(m.home), away: diff(m.away) } };
+      ch.big = dmax >= C.ALERT_DELTA || fav(prev.w) !== fav(res.w);
+      ch.delta = r4(dmax);
+      day.changes = day.changes || {}; day.changes[m.id] = ch;
+    }
     day.matches[i] = m; day.results[m.id] = res; logPrediction(m, res, 'resmi11');
     state.fixtures[fid].lineup = true; changed = true;
     log(`Resmi 11: ${m.home.name}–${m.away.name} | 1/X/2 ${res.w.map((x) => (100 * x).toFixed(1)).join('/')}`);
@@ -357,6 +375,7 @@ function finish(day, state) {
   const slim = (m) => ({ fid: m.fid, league: m.league, time: m.time, status: m.status, home: m.home.short, away: m.away.short, result: m.result && m.result.ft });
   idx.days = [{ date: day.date, n: day.matches.length, matches: day.matches.map(slim) }].concat(idx.days.filter((d) => d.date !== day.date)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 30);
   idx.updated = NOW.toISOString(); idx.today = ymd(NOW); idx.upcoming = day.upcoming || idx.upcoming || [];
+  if (day.date === ymd(NOW)) idx.alerts = Object.entries(day.changes || {}).filter(([, c]) => c.big).map(([id, c]) => { const m = day.matches.find((x) => x.id === id) || {}; return { id, t: c.t, match: `${m.home && m.home.short} – ${m.away && m.away.short}`, from: c.from, to: c.to, ftFrom: c.ftFrom, ftTo: c.ftTo }; });
   wr('index.json', idx);
   log(`Yazıldı: days/${day.date}.json · veri isteği ${API.stats.calls}`);
 }

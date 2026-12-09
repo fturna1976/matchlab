@@ -12,7 +12,7 @@ async function get(url, once) {
   for (let t = 0; t < 3; t++) {
     try {
       const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 MatchLab' } });
-      if (r.ok) { const j = await r.json(); stats.log.push('OK ' + url.replace(/https:\/\/[^/]+/, '') + ' keys=' + Object.keys(j).join(',') + (j.events ? ' events=' + j.events.length : '')); await sleep(350); return j; }
+      if (r.ok) { const j = await r.json(); stats.log.push('OK ' + url.replace(/https:\/\/[^/]+/, '') + ' keys=' + Object.keys(j).join(',') + (j.events ? ' events=' + j.events.length : '')); await sleep(180); return j; }
       stats.log.push(r.status + ' ' + url);
       if (r.status === 400 || r.status === 404) return {};
     } catch (e) { stats.log.push('ERR ' + url + ' ' + e.message); }
@@ -122,7 +122,7 @@ async function calendar(slug) {
   const lg = (j.leagues || [])[0] || {}, out = new Set();
   const add = (x) => { const d = typeof x === 'string' ? x : x && (x.startDate || x.value || x.date); if (d && /^\d{4}-\d{2}-\d{2}/.test(d)) out.add(d.slice(0, 10)); };
   for (const c of lg.calendar || []) { if (c && c.entries) c.entries.forEach((e) => add(e.startDate)); else add(c); }
-  return [...out].sort();
+  const r = [...out].sort(); r.valid = !!(j.leagues && j.leagues.length); return r;
 }
 async function results(slug, date) {
   const j = await get(`${BASE}${slug}/scoreboard?dates=${ymd8(date)}`, true);

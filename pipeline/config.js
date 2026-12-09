@@ -16,6 +16,11 @@ module.exports = {
   DEFAULT_BLEND: { market: 0.6, form: 0.15, pi: 0.15, elo: 0.1 }, // tuning.json ile otomatik güncellenir
   PI_SLUGS: ['uefa.champions', 'uefa.europa', 'uefa.europa.conf', 'uefa.champions_qual', 'uefa.europa_qual', 'uefa.europa.conf_qual'],
   TUNE_MIN: 15, TUNE_PRIOR: 30,
+  // İç ligler: takım gücü öğrenmesi için (Avrupa maçları ligleri birbirine bağlar). Değer: lig seviyesi önseli (pi birimi)
+  DOMESTIC: { 'eng.1': 0.6, 'esp.1': 0.55, 'ita.1': 0.5, 'ger.1': 0.5, 'fra.1': 0.4, 'por.1': 0.3, 'ned.1': 0.3, 'bel.1': 0.2, 'tur.1': 0.2,
+    'sco.1': 0.1, 'aut.1': 0.1, 'gre.1': 0.1, 'sui.1': 0.05, 'den.1': 0.05, 'cze.1': 0.05, 'nor.1': 0, 'swe.1': 0, 'pol.1': 0, 'cro.1': 0, 'srb.1': -0.05,
+    'ukr.1': 0, 'isr.1': -0.05, 'cyp.1': -0.1, 'hun.1': -0.1, 'rou.1': -0.1, 'svk.1': -0.15, 'bul.1': -0.15, 'aze.1': -0.2, 'slo.1': -0.15, 'kaz.1': -0.25 },
+  ALERT_DELTA: 0.04, // 1X2'de 4 puanlık oynama "kayda değer" sayılır
   HFA_ELO: 55,                           // Avrupa maçlarında iç saha Elo avantajı
   ZONES: { top: 8, po: 24 },             // ilk 8 son 16, 9-24 play-off
 };
