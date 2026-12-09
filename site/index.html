@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="Şampiyonlar Ligi ve Avrupa Ligi maçları için her gün otomatik güncellenen, dakika dakika çalışan futbol maç simülatörü. Kullanıcı kadrodan oyuncu çıkarıp ekler, maçı skorbord, dakika çizgisi ve canlı istatistiklerle izler ya da on binlerce kez simüle ederek skor, ilk yarı/maç sonu ve golcü olasılıklarını görür. Yeşil saha üzerinde dizilişler ve olasılık çubukları bulunur. Monte Carlo maç tahmin aracı, maç motoru.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday-to-work: a match centre, precise numbers, no decoration
    IDEA the stadium scoreboard + broadcast match timeline + tactics board on a pitch
@@ -62,13 +62,17 @@ button{font:inherit;cursor:pointer}
 #splash .sig{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-style:normal;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:#7f93ad;opacity:0;animation:sigin 1s .7s forwards}
 #splash .sig span{display:block;margin-top:5px;font:600 15px "Barlow Condensed",Barlow,sans-serif;letter-spacing:.42em;background:linear-gradient(90deg,#22c55e,#ffe14a 55%,#f43f5e);-webkit-background-clip:text;background-clip:text;color:transparent}
 @keyframes sigin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.sigf{background:#0b1220;color:#8ea3bd;text-align:center;padding:34px 16px calc(30px + env(safe-area-inset-bottom))}
-.sigf img{width:34px;height:34px;opacity:.9}
-.sigf .by{margin:10px 0 0;font-size:11px;letter-spacing:.34em;text-transform:uppercase}
-.sigf .nm{margin:6px 0 0;font:700 22px "Barlow Condensed",Barlow,sans-serif;letter-spacing:.38em;text-transform:uppercase;background:linear-gradient(90deg,#22c55e,#ffe14a 55%,#f43f5e);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-flex;align-items:center;gap:12px}
-.sigf .nm::before,.sigf .nm::after{content:"";width:28px;height:1px;background:linear-gradient(90deg,transparent,#3b4d66)}
-.sigf .nm::after{transform:scaleX(-1)}
-.sigf .yr{margin:8px 0 0;font-size:12px;color:#5d7088}
+.sigf{background:radial-gradient(ellipse at 50% 0%,#151e31 0%,#080c16 72%);color:#8e9ab0;text-align:center;padding:40px 16px calc(34px + env(safe-area-inset-bottom));border-top:1px solid rgba(212,175,55,.18)}
+.sigf img{width:30px;height:30px;opacity:.85}
+.sigf .by{margin:14px 0 0;font:italic 400 16px "Cormorant Garamond","Bodoni 72",Didot,Georgia,serif;letter-spacing:.08em;color:#a3acbd}
+.sigf .nm{margin:4px 0 0;padding-left:.3em;font:500 32px/1.15 "Cormorant Garamond","Bodoni 72",Didot,Georgia,serif;letter-spacing:.3em;text-transform:uppercase;background:linear-gradient(100deg,#8a6a24 0%,#d9b65d 20%,#fff4cf 38%,#d4af37 55%,#8a6a24 75%,#e8cd84 100%);background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:gold 7s ease-in-out infinite}
+@keyframes gold{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.sigf .orn{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px auto 0;color:#d4af37;font-size:8px}
+.sigf .orn::before,.sigf .orn::after{content:"";width:64px;height:1px;background:linear-gradient(90deg,transparent,rgba(212,175,55,.7))}
+.sigf .orn::after{transform:scaleX(-1)}
+.sigf .yr{margin:12px 0 0;font:400 13px "Cormorant Garamond",Georgia,serif;letter-spacing:.22em;text-transform:uppercase;color:#5f6b80}
+@media(prefers-reduced-motion:reduce){.sigf .nm{animation:none}}
+#allT th:not(:first-child),#allT td:not(:first-child),#allT2 th:not(:first-child),#allT2 td:not(:first-child){text-align:center;font-variant-numeric:tabular-nums}
 #infoDlg .isig{text-align:center;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--mute);margin:18px 0 4px}
 #infoDlg .isig b{letter-spacing:.3em;color:var(--turf)}
 </style>
@@ -555,7 +559,7 @@ body.night .ltw{max-height:none}
   <div class="cal" id="cal"></div><div class="calx" id="calx"></div>
   <div class="scroll" style="margin-top:14px"><table class="tbl" id="perfT"><thead><tr><th>Tarih</th><th>Maç</th><th>Sonuç</th><th>Model 1/X/2</th><th>Piyasa</th><th>Kesin skor</th></tr></thead><tbody></tbody></table></div>
 </div></section>
-<footer class="sigf"><img src="logo.svg" alt=""><p class="by" lang="en">designed &amp; built by</p><p class="nm">Fatih Turna</p><p class="yr">MatchLab © 2026</p></footer>
+<footer class="sigf"><img src="logo.svg" alt=""><p class="by" lang="en">designed &amp; built by</p><p class="nm">Fatih Turna</p><p class="orn">◆</p><p class="yr">MatchLab © 2026</p></footer>
 <script src="sfx.js"></script>
 <script src="table.js"></script>
 <script src="app-boot.js"></script>
