@@ -103,6 +103,13 @@ function marketFromSimple(o) {
   if (o.line != null && o.over > 1 && o.under > 1) ou = { line: o.line, p: devigPower([o.over, o.under])[0] };
   return { w, ou, o25: ou && ou.line === 2.5 ? ou.p : null, n: 1, books: [o.book || 'DraftKings'] };
 }
+// Form: bu sezonki turnuva puan durumundan atak/savunma (ampirik Bayes büzülmesi, k=4)
+function formLambdas(H, A, avgGoals = 2.9, k = 4) {
+  if (!H || !A || !H.o || !A.o) return null;
+  const mu = avgGoals / 2, ga = (r) => r.gf - r.gd;
+  const att = (r) => (r.gf + k * mu) / (r.o + k) / mu, def = (r) => (ga(r) + k * mu) / (r.o + k) / mu;
+  return [Math.max(0.2, mu * att(H) * def(A) * 1.08), Math.max(0.2, mu * att(A) * def(H) * 0.93)];
+}
 function blend(parts) { // parts: [{lam:[h,a], w}]
   const P = parts.filter((p) => p && p.lam && p.w > 0), W = P.reduce((s, p) => s + p.w, 0);
   if (!W) return null;
@@ -117,4 +124,4 @@ function rps(p, o) { // o: 0 ev,1 X,2 dep
 const logloss = (p, o) => -Math.log(Math.max(1e-6, p[o]));
 const brier = (p, o) => p.reduce((s, x, i) => s + (x - (i === o ? 1 : 0)) ** 2, 0);
 
-module.exports = { pOver, marketFromSimple, dc, devigPower, marketFromOdds, fitLambdas, eloLambdas, blend, rps, logloss, brier, median };
+module.exports = { formLambdas, pOver, marketFromSimple, dc, devigPower, marketFromOdds, fitLambdas, eloLambdas, blend, rps, logloss, brier, median };

@@ -80,7 +80,7 @@ function logPrediction(m, res, version) {
   const rec = { fid: m.fid, date: m.date, league: m.league, home: m.home.name, away: m.away.name, version, t: NOW.toISOString(),
     model: { w: res.w, hw: res.hw, o25: res.o25, btts: res.btts, ft: res.ft.slice(0, 5), ht21: res.ht21, ht12: res.ht12 },
     market: m.market ? { w: m.market.w.map(r4), o25: m.market.o25 && r4(m.market.o25), ou: m.market.ou } : null,
-    elo: m.eloP ? { w: m.eloP.map(r4) } : null, lam: { final: [m.home.lam, m.away.lam].map(r4), market: m.lamParts.market, elo: m.lamParts.elo } };
+    elo: m.eloP ? { w: m.eloP.map(r4) } : null, lam: { final: [m.home.lam, m.away.lam].map(r4), market: m.lamParts.market, elo: m.lamParts.elo, form: m.lamParts.form } };
   wr('log/predictions.json', L.filter((x) => !(x.fid === m.fid && x.version === version)).concat([rec]));
 }
 
@@ -100,14 +100,16 @@ function makeMatch(f, ctx, lineups, official) {
   const totForElo = lamMarket ? lamMarket[0] + lamMarket[1] : (total || ctx.avgGoals);
   const E = home.elo && away.elo ? M.eloLambdas(home.elo, away.elo, totForElo) : null;
   const bw = blendW();
-  const lam = M.blend([lamMarket && { lam: lamMarket, w: bw.market }, E && { lam: E.lam, w: bw.elo }]) || [ctx.avgGoals * 0.55, ctx.avgGoals * 0.45];
+  const tab = ctx.tab || {}, F = M.formLambdas(tab[String(home.id)], tab[String(away.id)], ctx.avgGoals);
+  const lam = M.blend([lamMarket && { lam: lamMarket, w: bw.market }, E && { lam: E.lam, w: bw.elo || 0 }, F && { lam: F, w: bw.form || 0 }]) || [ctx.avgGoals * 0.55, ctx.avgGoals * 0.45];
   home.lam = r4(lam[0]); away.lam = r4(lam[1]);
   m.market = mk1; m.eloP = E ? M.dc(E.lam[0], E.lam[1]).w : null;
-  m.lamParts = { market: lamMarket && lamMarket.map(r4), elo: E && E.lam.map(r4), blend: bw };
+  m.lamParts = { market: lamMarket && lamMarket.map(r4), elo: E && E.lam.map(r4), form: F && F.map(r4), blend: bw };
   m.lineup = official ? 'resmi' : (lineups[home.id] || lineups[away.id]) ? 'muhtemel' : 'genel';
   const parts = [];
   if (mk1) parts.push(`Piyasa (${mk1.books.join(', ')}): ${(100 * mk1.w[0]).toFixed(0)}-${(100 * mk1.w[1]).toFixed(0)}-${(100 * mk1.w[2]).toFixed(0)}`);
   if (home.elo && away.elo) parts.push(`Elo ${home.elo}–${away.elo}`);
+  if (F) parts.push(`Sezon formu λ ${F[0].toFixed(2)}–${F[1].toFixed(2)}`);
   if (home.out.length || away.out.length) parts.push(`Eksikler: ${[home.short + ': ' + (home.out.join(', ') || 'yok'), away.short + ': ' + (away.out.join(', ') || 'yok')].join(' · ')}`);
   m.note = parts.join('. ');
   return m;
@@ -146,6 +148,7 @@ async function morning(date, prev) {
     const lf = todays.filter((f) => f.league === L.code); if (!lf.length) continue;
     day.tables[L.code] = await API.standings(L);
     const T = day.tables[L.code], gp = T.reduce((s, t) => s + t.o, 0);
+    ctx.tab = Object.assign(ctx.tab || {}, Object.fromEntries(T.map((r) => [r.c, r])));
     if (gp > 20) ctx.avgGoals = Math.min(3.4, Math.max(2.4, (2 * T.reduce((s, t) => s + t.gf, 0)) / gp));
     // oranlar: scoreboard'da yoksa maç özetinden
     for (const f of lf) {
@@ -180,7 +183,7 @@ async function morning(date, prev) {
     const ms = day.matches.filter((m) => m.league === L.code);
     if (ms.length && day.tables[L.code] && day.tables[L.code].length) day.importance[L.code] = importance(day.tables[L.code], ms, C.N_NIGHT);
   }
-  state.ctx = { stats: ctx.stats, scorers: ctx.scorers, inj: ctx.inj, avgGoals: ctx.avgGoals };
+  state.ctx = { stats: ctx.stats, scorers: ctx.scorers, inj: ctx.inj, avgGoals: ctx.avgGoals, tab: ctx.tab };
   finish(day, state);
 }
 
@@ -281,19 +284,19 @@ function score() {
 // Harman ağırlığını geçmiş maçlara göre ayarla (en az 40 maç)
 function tune() {
   const PR = rd('log/predictions.json', []), RES = rd('log/results.json', {});
-  const last = {}; for (const p of PR) if (p.version === 'sabah' && p.lam && p.lam.market && p.lam.elo) last[p.fid] = p;
+  const last = {}; for (const p of PR) if (p.version === 'sabah' && p.lam && p.lam.market && (p.lam.elo || p.lam.form)) last[p.fid] = p;
   const data = Object.values(last).map((p) => ({ p, r: RES[p.fid] })).filter((x) => x.r && FIN.has(x.r.status));
   if (data.length < 40) { log(`Ayar için ${data.length}/40 maç var.`); return; }
   let best = null;
   for (let w = 0; w <= 1.0001; w += 0.1) {
     let s = 0;
     for (const { p, r } of data) {
-      const lam = M.blend([{ lam: p.lam.market, w }, { lam: p.lam.elo, w: 1 - w }]), q = M.dc(lam[0], lam[1]).w;
+      const other = M.blend([p.lam.elo && { lam: p.lam.elo, w: 1 }, p.lam.form && { lam: p.lam.form, w: 1 }]), lam = M.blend([{ lam: p.lam.market, w }, { lam: other, w: 1 - w }]), q = M.dc(lam[0], lam[1]).w;
       s += M.rps(q, r.ft[0] > r.ft[1] ? 0 : r.ft[0] === r.ft[1] ? 1 : 2);
     }
     s /= data.length; if (!best || s < best.s) best = { w, s };
   }
-  const blend = { market: r4(best.w), elo: r4(1 - best.w) };
+  const blend = { market: r4(best.w), elo: r4((1 - best.w) / 2), form: r4((1 - best.w) / 2) };
   wr('tuning.json', { blend, n: data.length, rps: r4(best.s), updated: NOW.toISOString() });
   log('Yeni harman:', JSON.stringify(blend), 'RPS', best.s.toFixed(4));
 }
