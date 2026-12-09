@@ -1,1 +1,1 @@
-[{"t":"2026-12-09T11:03:24.631Z","mode":"auto","msg":"API hatası fixtures: {\"plan\":\"Free plans do not have access to this season, try from 2022 to 2024.\"}"}]
+[{"t":"2026-12-09T11:15:05.570Z","mode":"morning","msg":"Cannot read properties of null (reading 'homeTeamOdds')"},{"t":"2026-12-09T11:03:24.631Z","mode":"auto","msg":"API hatası fixtures: {\"plan\":\"Free plans do not have access to this season, try from 2022 to 2024.\"}"}]
