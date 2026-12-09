@@ -83,6 +83,12 @@ function buildTeam(info, lineup, base, stats, scorers, injuries, official) {
     xi = [P('Kaleci', 'G'), P('Sağ bek', 'D'), P('Stoper', 'D'), P('Stoper', 'D'), P('Sol bek', 'D'), P('Orta saha', 'M'), P('Orta saha', 'M'), P('Orta saha', 'M'), P('Kanat', 'F'), P('Forvet', 'F'), P('Kanat', 'F')];
   }
   bench = bench.concat(generic(base)).slice(0, 9);
+  // sahada okunur kısa adlar: soyad (van Dijk, Da Cunha gibi ekler korunur), aynı soyad varsa baş harf
+  const PART = /^(de|da|das|do|dos|di|del|della|van|von|der|den|le|la|el|al|ben|bin|mac|mc|st\.?)$/i;
+  const sn = (full) => { const w = String(full).trim().split(/\s+/); if (w.length === 1) return w[0]; let i = w.length - 1; while (i > 0 && PART.test(w[i - 1])) i--; return w.slice(i).join(' '); };
+  const all = xi.concat(bench), cnt = {};
+  all.forEach((p) => { if (p.id > 0) { p.full = p.n; p.n = sn(p.n); cnt[p.n] = (cnt[p.n] || 0) + 1; } });
+  all.forEach((p) => { if (p.id > 0 && cnt[p.n] > 1 && p.full) p.n = p.full.trim()[0] + '. ' + p.n; });
   return { id: info.id, code: String(info.id), name: info.name, logo: info.logo, xi, bench, out: out.slice(0, 8), formation: lineup && lineup.formation, base };
 }
 
