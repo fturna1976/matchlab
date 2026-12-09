@@ -116,4 +116,24 @@ function lineupsFrom(sum) {
 }
 function mergeStats(A, B) { for (const [k, v] of Object.entries(B)) { const o = A[k]; if (!o) A[k] = { ...v }; else { o.min += v.min; o.g += v.g; o.a += v.a; o.sh += v.sh; o.sv += v.sv; } } return A; }
 
-module.exports = { stats, scoreboard, standings, summary, lineupsFrom, mergeStats, oddsFrom, american };
+// Lig takvimi: maç olan günler (scoreboard yanıtındaki calendar alanı)
+async function calendar(slug) {
+  const j = await get(`${BASE}${slug}/scoreboard`, true);
+  const lg = (j.leagues || [])[0] || {}, out = new Set();
+  const add = (x) => { const d = typeof x === 'string' ? x : x && (x.startDate || x.value || x.date); if (d && /^\d{4}-\d{2}-\d{2}/.test(d)) out.add(d.slice(0, 10)); };
+  for (const c of lg.calendar || []) { if (c && c.entries) c.entries.forEach((e) => add(e.startDate)); else add(c); }
+  return [...out].sort();
+}
+async function results(slug, date) {
+  const j = await get(`${BASE}${slug}/scoreboard?dates=${ymd8(date)}`, true);
+  const out = [];
+  for (const ev of j.events || []) {
+    const c = (ev.competitions || [])[0] || {}, st = ((c.status || ev.status || {}).type) || {};
+    if (!st.completed) continue;
+    const H = (c.competitors || []).find((x) => x.homeAway === 'home'), A = (c.competitors || []).find((x) => x.homeAway === 'away');
+    if (!H || !A) continue;
+    out.push({ id: ev.id, ts: Date.parse(ev.date), h: String(H.team.id), a: String(A.team.id), hg: +H.score, ag: +A.score, neutral: !!c.neutralSite });
+  }
+  return out;
+}
+module.exports = { calendar, results, stats, scoreboard, standings, summary, lineupsFrom, mergeStats, oddsFrom, american };

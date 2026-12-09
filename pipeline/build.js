@@ -4,6 +4,7 @@
 const fs = require('fs'), path = require('path');
 const C = require('./config'), API = require('./espn'), M = require('./model'), ELO = require('./elo'), SQ = require('./squad');
 const S = require('../site/engine.js');
+const PI = require('./pi');
 const DATA = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const P = (...a) => path.join(DATA, ...a);
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(P(f), 'utf8')); } catch (e) { return d; } };
@@ -80,7 +81,7 @@ function logPrediction(m, res, version) {
   const rec = { fid: m.fid, date: m.date, league: m.league, home: m.home.name, away: m.away.name, version, t: NOW.toISOString(),
     model: { w: res.w, hw: res.hw, o25: res.o25, btts: res.btts, ft: res.ft.slice(0, 5), ht21: res.ht21, ht12: res.ht12 },
     market: m.market ? { w: m.market.w.map(r4), o25: m.market.o25 && r4(m.market.o25), ou: m.market.ou } : null,
-    elo: m.eloP ? { w: m.eloP.map(r4) } : null, lam: { final: [m.home.lam, m.away.lam].map(r4), market: m.lamParts.market, elo: m.lamParts.elo, form: m.lamParts.form } };
+    elo: m.eloP ? { w: m.eloP.map(r4) } : null, lam: { final: [m.home.lam, m.away.lam].map(r4), base: m.lamParts.base, market: m.lamParts.market, elo: m.lamParts.elo, form: m.lamParts.form, pi: m.lamParts.pi } };
   wr('log/predictions.json', L.filter((x) => !(x.fid === m.fid && x.version === version)).concat([rec]));
 }
 
@@ -101,18 +102,42 @@ function makeMatch(f, ctx, lineups, official) {
   const E = home.elo && away.elo ? M.eloLambdas(home.elo, away.elo, totForElo) : null;
   const bw = blendW();
   const tab = ctx.tab || {}, F = M.formLambdas(tab[String(home.id)], tab[String(away.id)], ctx.avgGoals);
-  const lam = M.blend([lamMarket && { lam: lamMarket, w: bw.market }, E && { lam: E.lam, w: bw.elo || 0 }, F && { lam: F, w: bw.form || 0 }]) || [ctx.avgGoals * 0.55, ctx.avgGoals * 0.45];
+  const piL = ctx.pi && ctx.pi.n > 30 ? PI.lambdas(ctx.pi, String(home.id), String(away.id), totForElo) : null;
+  const base = M.blend([lamMarket && { lam: lamMarket, w: bw.market }, E && { lam: E.lam, w: bw.elo || 0 }, F && { lam: F, w: bw.form || 0 }, piL && { lam: piL, w: bw.pi || 0 }]) || [ctx.avgGoals * 0.55, ctx.avgGoals * 0.45];
+  const TU = rd('tuning.json', {}), gm = TU.goalMult || 1, hm = TU.homeMult || 1;
+  const lam = [base[0] * gm * Math.sqrt(hm), base[1] * gm / Math.sqrt(hm)];
   home.lam = r4(lam[0]); away.lam = r4(lam[1]);
   m.market = mk1; m.eloP = E ? M.dc(E.lam[0], E.lam[1]).w : null;
-  m.lamParts = { market: lamMarket && lamMarket.map(r4), elo: E && E.lam.map(r4), form: F && F.map(r4), blend: bw };
+  m.lamParts = { market: lamMarket && lamMarket.map(r4), elo: E && E.lam.map(r4), form: F && F.map(r4), pi: piL && piL.map(r4), base: base.map(r4), mult: [gm, hm], blend: bw };
   m.lineup = official ? 'resmi' : (lineups[home.id] || lineups[away.id]) ? 'muhtemel' : 'genel';
   const parts = [];
   if (mk1) parts.push(`Piyasa (${mk1.books.join(', ')}): ${(100 * mk1.w[0]).toFixed(0)}-${(100 * mk1.w[1]).toFixed(0)}-${(100 * mk1.w[2]).toFixed(0)}`);
   if (home.elo && away.elo) parts.push(`Elo ${home.elo}–${away.elo}`);
   if (F) parts.push(`Sezon formu λ ${F[0].toFixed(2)}–${F[1].toFixed(2)}`);
+  if (piL) parts.push(`Pi-rating λ ${piL[0].toFixed(2)}–${piL[1].toFixed(2)}`);
   if (home.out.length || away.out.length) parts.push(`Eksikler: ${[home.short + ': ' + (home.out.join(', ') || 'yok'), away.short + ': ' + (away.out.join(', ') || 'yok')].join(' · ')}`);
   m.note = parts.join('. ');
   return m;
+}
+
+// ---------- pi-rating öğrenmesi ----------
+async function piSync(date) {
+  const P = rd('pi.json', { teams: {}, seen: {}, last: null, n: 0, err: 0 });
+  const start = P.last || `${C.SEASON}-06-20`, yest = addDays(date, -1);
+  let evs = [];
+  for (const slug of C.PI_SLUGS) {
+    let days = (await API.calendar(slug)).filter((d) => d >= start && d <= yest);
+    if (!days.length && !P.last) continue;
+    for (const d of days) evs = evs.concat(await API.results(slug, d));
+  }
+  evs.sort((a, b) => a.ts - b.ts);
+  let k = 0;
+  for (const e of evs) { if (P.seen[e.id] || !isFinite(e.hg) || !isFinite(e.ag)) continue; PI.update(P, e.h, e.a, e.hg, e.ag); P.seen[e.id] = 1; k++; }
+  P.last = yest; P.updated = NOW.toISOString();
+  wr('pi.json', P);
+  log(`Pi-rating: ${k} yeni maç öğrenildi, toplam ${P.n}, takım ${Object.keys(P.teams).length}`);
+  API.stats.log.push(`Pi-rating: +${k} maç (toplam ${P.n})`);
+  return P;
 }
 
 // ---------- adımlar ----------
@@ -142,7 +167,8 @@ async function morning(date, prev) {
   if (!todays.length) { log('Bugün maç yok.'); finish(day, state); return; }
   const elo = await ELO.load(date, P('cache/elo.json'), API.stats.log);
   log('ClubElo kulüp sayısı:', elo.length);
-  const ctx = { elo, used: new Set(), stats: {}, scorers: scorersFrom(past.concat(todays)), inj: {}, odds: {}, mkt: {}, avgGoals: 2.9 };
+  const pi = await piSync(date);
+  const ctx = { elo, pi, used: new Set(), stats: {}, scorers: scorersFrom(past.concat(todays)), inj: {}, odds: {}, mkt: {}, avgGoals: 2.9 };
   const lineups = {};
   for (const L of C.LEAGUES) {
     const lf = todays.filter((f) => f.league === L.code); if (!lf.length) continue;
@@ -194,7 +220,7 @@ async function lineupsRun(date, state) {
   if (!due.length) { log('Kadro beklenen maç yok.'); return false; }
   log('== Resmi 11 kontrolü:', due.join(','));
   const elo = await ELO.load(date, P('cache/elo.json'), API.stats.log);
-  const ctx = { elo, odds: {}, mkt: {}, avgGoals: 2.9, ...state.ctx };
+  const ctx = { elo, odds: {}, mkt: {}, avgGoals: 2.9, ...state.ctx, pi: rd('pi.json', null) };
   let changed = false;
   for (const fid of due) {
     const i = day.matches.findIndex((m) => m.fid === fid); if (i < 0) continue;
@@ -244,7 +270,7 @@ async function resultsRun(state) {
     for (const m of day.matches) if (RES[m.fid]) { m.result = RES[m.fid]; m.status = RES[m.fid].status; }
     wr(`days/${d}.json`, day);
   }
-  score(); tune();
+  tune(); score();
   return true;
 }
 
@@ -276,29 +302,46 @@ function score() {
     const o = r.ft[0] > r.ft[1] ? 0 : r.ft[0] === r.ft[1] ? 1 : 2;
     p.model.w.forEach((x, i) => { const b = bins[Math.min(9, Math.floor(x * 10))]; b.n++; b.p += x; b.y += i === o ? 1 : 0; });
   }
-  wr('perf.json', { updated: NOW.toISOString(), total: { model: summ(agg.model), market: summ(agg.market), elo: summ(agg.elo) },
+  const TU = rd('tuning.json', null), PIX = rd('pi.json', null);
+  wr('perf.json', { learn: { tuning: TU && { blend: TU.blend, goalMult: TU.goalMult, homeMult: TU.homeMult, n: TU.n, history: (TU.history || []).slice(-20) }, pi: PIX && { n: PIX.n, teams: Object.keys(PIX.teams).length, mae: PIX.n ? r4(PIX.err / PIX.n) : null } }, updated: NOW.toISOString(), total: { model: summ(agg.model), market: summ(agg.market), elo: summ(agg.elo) },
     calib: bins.map((b) => (b.n ? { n: b.n, p: r4(b.p / b.n), y: r4(b.y / b.n) } : null)), rows: rows.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 300) });
   log('Başarı:', JSON.stringify(summ(agg.model)), 'piyasa', JSON.stringify(summ(agg.market)));
 }
 
-// Harman ağırlığını geçmiş maçlara göre ayarla (en az 40 maç)
+// Öğrenme: harman ağırlıkları + gol/iç saha kalibrasyonu (geçmiş sonuçlara göre, önsel değere büzülerek)
 function tune() {
   const PR = rd('log/predictions.json', []), RES = rd('log/results.json', {});
-  const last = {}; for (const p of PR) if (p.version === 'sabah' && p.lam && p.lam.market && (p.lam.elo || p.lam.form)) last[p.fid] = p;
-  const data = Object.values(last).map((p) => ({ p, r: RES[p.fid] })).filter((x) => x.r && FIN.has(x.r.status));
-  if (data.length < 40) { log(`Ayar için ${data.length}/40 maç var.`); return; }
-  let best = null;
-  for (let w = 0; w <= 1.0001; w += 0.1) {
+  const last = {}; for (const p of PR) if (p.version === 'sabah' && p.lam && p.lam.market) last[p.fid] = p;
+  const data = Object.values(last).map((p) => ({ p, r: RES[p.fid] })).filter((x) => x.r && FIN.has(x.r.status) && x.r.ft[0] != null);
+  const T = rd('tuning.json', { history: [] }), n = data.length, D = C.DEFAULT_BLEND;
+  if (n < C.TUNE_MIN) { log(`Öğrenme için ${n}/${C.TUNE_MIN} maç var.`); return; }
+  const comps = ['market', 'form', 'pi', 'elo'].filter((k) => k === 'market' || data.filter((x) => x.p.lam[k]).length >= n * 0.6);
+  const outc = (r) => (r.ft[0] > r.ft[1] ? 0 : r.ft[0] === r.ft[1] ? 1 : 2);
+  const score = (w) => {
     let s = 0;
     for (const { p, r } of data) {
-      const other = M.blend([p.lam.elo && { lam: p.lam.elo, w: 1 }, p.lam.form && { lam: p.lam.form, w: 1 }]), lam = M.blend([{ lam: p.lam.market, w }, { lam: other, w: 1 - w }]), q = M.dc(lam[0], lam[1]).w;
-      s += M.rps(q, r.ft[0] > r.ft[1] ? 0 : r.ft[0] === r.ft[1] ? 1 : 2);
+      const lam = M.blend(comps.map((k) => p.lam[k] && { lam: p.lam[k], w: w[k] || 0 })) || p.lam.market;
+      s += M.rps(M.dc(lam[0], lam[1]).w, outc(r));
     }
-    s /= data.length; if (!best || s < best.s) best = { w, s };
-  }
-  const blend = { market: r4(best.w), elo: r4((1 - best.w) / 2), form: r4((1 - best.w) / 2) };
-  wr('tuning.json', { blend, n: data.length, rps: r4(best.s), updated: NOW.toISOString() });
-  log('Yeni harman:', JSON.stringify(blend), 'RPS', best.s.toFixed(4));
+    return s / n;
+  };
+  let best = null; const grid = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+  const rec = (i, left, w) => {
+    if (i === comps.length - 1) { const ww = { ...w, [comps[i]]: +left.toFixed(2) }; const sc = score(ww); if (!best || sc < best.sc) best = { w: ww, sc }; return; }
+    for (const g of grid) if (g <= left + 1e-9) rec(i + 1, left - g, { ...w, [comps[i]]: g });
+  };
+  rec(0, 1, {});
+  const k = C.TUNE_PRIOR, sh = {}; let tot = 0;
+  for (const c of comps) { sh[c] = (n * (best.w[c] || 0) + k * (D[c] || 0)) / (n + k); tot += sh[c]; }
+  for (const c of comps) sh[c] = r4(sh[c] / tot);
+  // gol düzeyi ve iç saha kalibrasyonu (çarpansız taban λ'ya göre)
+  let ah = 0, aa = 0, eh = 0, ea = 0;
+  for (const { p, r } of data) { const b = p.lam.base || p.lam.final; ah += r.ft[0]; aa += r.ft[1]; eh += b[0]; ea += b[1]; }
+  const q = 20, rH = (ah + q * 1.55) / (eh + q * 1.55), rA = (aa + q * 1.3) / (ea + q * 1.3), cl = (x) => r4(Math.max(0.9, Math.min(1.12, x)));
+  const out = { blend: sh, goalMult: cl(Math.sqrt(rH * rA)), homeMult: cl(rH / rA), n, rps: r4(best.sc), rpsDefault: r4(score(D)), updated: NOW.toISOString(), history: (T.history || []).slice(-60) };
+  out.history.push({ t: NOW.toISOString().slice(0, 10), n, blend: sh, goalMult: out.goalMult, homeMult: out.homeMult, rps: out.rps });
+  wr('tuning.json', out);
+  log('Öğrenme güncellendi:', JSON.stringify({ blend: sh, goalMult: out.goalMult, homeMult: out.homeMult, n }));
 }
 
 // ---------- çıktı ----------
@@ -321,7 +364,7 @@ function finish(day, state) {
     if (mode === 'morning' || (mode === 'auto' && state.morning !== date)) { if (state.fixtures) { await resultsRun(state); wr('state.json', state); } await morning(date, state); }
     else if (mode === 'lineups') await lineupsRun(date, state);
     else if (mode === 'results') await resultsRun(state);
-    else if (mode === 'score') { score(); tune(); }
+    else if (mode === 'score') { tune(); score(); }
     else { // auto: önce sonuçlar, sonra kadrolar
       await resultsRun(state);
       if (state.date === date) await lineupsRun(date, state);
