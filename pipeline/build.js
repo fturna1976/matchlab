@@ -384,7 +384,8 @@ function finish(day, state) {
   const mode = process.argv[2] || 'auto', date = process.argv[3] || ymd(NOW);
   const state = rd('state.json', {});
   try {
-    if (mode === 'morning' || (mode === 'auto' && state.morning !== date)) { if (state.fixtures) { await resultsRun(state); wr('state.json', state); } await morning(date, state); }
+    const piOld = (rd('pi.json', {}) || {}).v !== 3; // öğrenme yapısı değiştiyse sabah adımını yeniden kur
+    if (mode === 'morning' || (mode === 'auto' && (state.morning !== date || piOld))) { if (state.fixtures) { await resultsRun(state); wr('state.json', state); } await morning(date, state); }
     else if (mode === 'lineups') await lineupsRun(date, state);
     else if (mode === 'results') await resultsRun(state);
     else if (mode === 'score') { tune(); score(); }
