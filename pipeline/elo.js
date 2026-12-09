@@ -23,17 +23,20 @@ function parseCSV(txt) {
   const rows = txt.trim().split(/\r?\n/), head = rows.shift().split(',');
   return rows.map((r) => Object.fromEntries(r.split(',').map((v, i) => [head[i], v])));
 }
-async function load(date, cacheFile) {
+async function load(date, cacheFile, logArr) {
+  const L = (m) => { if (logArr) logArr.push('ClubElo: ' + m); };
+  for (const url of [`http://api.clubelo.com/${date}`, `https://api.clubelo.com/${date}`, `http://clubelo.com/API/${date}`]) {
   try {
-    const res = await fetch(`http://api.clubelo.com/${date}`);
-    if (!res.ok) throw new Error('ClubElo ' + res.status);
-    const rows = parseCSV(await res.text()).map((r) => ({ club: r.Club, country: r.Country, elo: +r.Elo })).filter((r) => r.elo > 0);
-    if (rows.length > 100) { if (cacheFile) fs.writeFileSync(cacheFile, JSON.stringify(rows)); return rows; }
-    throw new Error('ClubElo boş');
-  } catch (e) {
-    if (cacheFile && fs.existsSync(cacheFile)) return JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
-    return [];
+    const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 MatchLab' } });
+    if (!res.ok) { L(url + ' ' + res.status); continue; }
+    const txt = await res.text();
+    const rows = parseCSV(txt).map((r) => ({ club: r.Club, country: r.Country, elo: +r.Elo })).filter((r) => r.elo > 0);
+    L(url + ' satır ' + rows.length + (rows.length ? '' : ' başı: ' + txt.slice(0, 80)));
+    if (rows.length > 100) { if (cacheFile) { fs.mkdirSync(require('path').dirname(cacheFile), { recursive: true }); fs.writeFileSync(cacheFile, JSON.stringify(rows)); } return rows; }
+  } catch (e) { L(url + ' hata ' + e.message); }
   }
+  if (cacheFile && fs.existsSync(cacheFile)) return JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+  return [];
 }
 function tokens(s) { return new Set(norm(s).split(' ').filter((t) => t.length > 1)); }
 function match(rows, name) {

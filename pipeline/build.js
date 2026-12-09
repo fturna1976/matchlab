@@ -88,9 +88,9 @@ function logPrediction(m, res, version) {
 function blendW() { const T = rd('tuning.json', null); return (T && T.blend) || C.DEFAULT_BLEND; }
 function makeMatch(f, ctx, lineups, official) {
   const used = ctx.used, mk = (side) => {
-    const info = f[side], eloRow = ELO.match(ctx.elo, info.name), base = SQ.baseFromElo(eloRow && eloRow.elo);
+    const info = f[side], eloRow = ELO.match(ctx.elo, info.name); if (!eloRow && ctx.elo.length) API.stats.log.push('Elo eşleşmedi: ' + info.name); const base = SQ.baseFromElo(eloRow && eloRow.elo);
     const t = SQ.buildTeam(info, lineups[info.id], base, ctx.stats, ctx.scorers, ctx.inj[info.id], official);
-    t.short = SQ.shortCode(info.name, used); t.elo = eloRow ? Math.round(eloRow.elo) : null; return t;
+    t.short = info.abbr && /^[A-Z0-9]{2,4}$/.test(info.abbr) && !used.has(info.abbr) ? (used.add(info.abbr), info.abbr) : SQ.shortCode(info.name, used); t.elo = eloRow ? Math.round(eloRow.elo) : null; return t;
   };
   const home = mk('home'), away = mk('away');
   const m = { ...f, id: String(f.fid), home, away };
@@ -138,7 +138,7 @@ async function morning(date, prev) {
   const upcoming = window.filter((f) => f.date > date).slice(0, 40).map(strip);
   const day = { date, updated: NOW.toISOString(), leagues: C.LEAGUES, tables: {}, matches: [], results: {}, importance: {}, upcoming, api: null, source: 'ESPN + ClubElo' };
   if (!todays.length) { log('Bugün maç yok.'); finish(day, state); return; }
-  const elo = await ELO.load(date, P('cache/elo.json'));
+  const elo = await ELO.load(date, P('cache/elo.json'), API.stats.log);
   log('ClubElo kulüp sayısı:', elo.length);
   const ctx = { elo, used: new Set(), stats: {}, scorers: scorersFrom(past.concat(todays)), inj: {}, odds: {}, mkt: {}, avgGoals: 2.9 };
   const lineups = {};
@@ -190,7 +190,7 @@ async function lineupsRun(date, state) {
   const due = Object.entries(state.fixtures).filter(([, f]) => !f.lineup && f.ts - nowS < C.LINEUP_WINDOW_MIN * 60 && f.ts - nowS > -20 * 60).map(([id]) => +id);
   if (!due.length) { log('Kadro beklenen maç yok.'); return false; }
   log('== Resmi 11 kontrolü:', due.join(','));
-  const elo = await ELO.load(date, P('cache/elo.json'));
+  const elo = await ELO.load(date, P('cache/elo.json'), API.stats.log);
   const ctx = { elo, odds: {}, mkt: {}, avgGoals: 2.9, ...state.ctx };
   let changed = false;
   for (const fid of due) {
