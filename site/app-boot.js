@@ -81,6 +81,8 @@
     $('upl').innerHTML = list.slice(0, 24).map((f) => `<li><span class="num">${esc(label(f.date))} ${esc(f.time)}</span><span class="lg">${f.league === 'UCL' ? 'ŞL' : 'AL'}</span><span>${esc(f.home.name)} – ${esc(f.away.name)}</span></li>`).join('');
   }
 
+  const T0 = Date.now();
+  function hideSplash() { const sp = $('splash'); if (!sp) return; setTimeout(() => { sp.classList.add('off'); setTimeout(() => sp.remove(), 600); }, Math.max(0, 1600 - (Date.now() - T0))); }
   async function boot() {
     try {
       const idx = await getJSON('index.json');
@@ -92,8 +94,10 @@
       $('sub').textContent = `Şampiyonlar Ligi ve Avrupa Ligi · veri güncellemesi ${upd}`;
       if (!todayN || !todayN.n) { $('empty').hidden = false; $('empty').textContent = 'Bugün Şampiyonlar Ligi / Avrupa Ligi maçı yok. Aşağıda son maç gecesi ve sıradaki maçlar var.'; upcoming(idx.upcoming); }
       if (D.MS.length) APP(D); else document.querySelectorAll('main.band,.band.res,.band.all').forEach((e) => { e.hidden = true; });
+      hideSplash();
       perf(await getJSON('perf.json').catch(() => null));
     } catch (e) {
+      hideSplash();
       $('empty').hidden = false; $('empty').innerHTML = `Veri yüklenemedi (${esc(e.message)}). İnternet bağlantısını kontrol edip sayfayı yenile.`;
       document.querySelectorAll('main.band,.band.res,.band.all').forEach((x) => { x.hidden = true; });
     }
