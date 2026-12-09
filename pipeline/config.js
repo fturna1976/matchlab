@@ -2,8 +2,8 @@
 const now = new Date();
 module.exports = {
   LEAGUES: [
-    { id: 2, code: 'UCL', name: 'Şampiyonlar Ligi', short: 'ŞL' },
-    { id: 3, code: 'UEL', name: 'Avrupa Ligi', short: 'AL' },
+    { id: 2, code: 'UCL', slug: 'uefa.champions', name: 'Şampiyonlar Ligi', short: 'ŞL' },
+    { id: 3, code: 'UEL', slug: 'uefa.europa', name: 'Avrupa Ligi', short: 'AL' },
   ],
   TZ: 'Europe/Istanbul',
   SEASON: now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1, // 2026/27 -> 2026

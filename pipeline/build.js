@@ -2,7 +2,7 @@
 // Kullanım: node pipeline/build.js [auto|morning|lineups|results] [YYYY-MM-DD]
 // Çıktılar data/ klasörüne (ayrı "data" dalı) yazılır; site bu dosyaları okur, yeniden yayınlama gerekmez.
 const fs = require('fs'), path = require('path');
-const C = require('./config'), API = require('./api'), M = require('./model'), ELO = require('./elo'), SQ = require('./squad');
+const C = require('./config'), API = require('./espn'), M = require('./model'), ELO = require('./elo'), SQ = require('./squad');
 const S = require('../site/engine.js');
 const DATA = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const P = (...a) => path.join(DATA, ...a);
@@ -79,7 +79,7 @@ function logPrediction(m, res, version) {
   const L = rd('log/predictions.json', []);
   const rec = { fid: m.fid, date: m.date, league: m.league, home: m.home.name, away: m.away.name, version, t: NOW.toISOString(),
     model: { w: res.w, hw: res.hw, o25: res.o25, btts: res.btts, ft: res.ft.slice(0, 5), ht21: res.ht21, ht12: res.ht12 },
-    market: m.market ? { w: m.market.w.map(r4), o25: m.market.o25 && r4(m.market.o25) } : null,
+    market: m.market ? { w: m.market.w.map(r4), o25: m.market.o25 && r4(m.market.o25), ou: m.market.ou } : null,
     elo: m.eloP ? { w: m.eloP.map(r4) } : null, lam: { final: [m.home.lam, m.away.lam].map(r4), market: m.lamParts.market, elo: m.lamParts.elo } };
   wr('log/predictions.json', L.filter((x) => !(x.fid === m.fid && x.version === version)).concat([rec]));
 }
@@ -94,8 +94,8 @@ function makeMatch(f, ctx, lineups, official) {
   };
   const home = mk('home'), away = mk('away');
   const m = { ...f, id: String(f.fid), home, away };
-  const mk1 = ctx.odds[f.fid] ? M.marketFromOdds(ctx.odds[f.fid]) : null;
-  const total = (mk1 && mk1.o25 != null) ? null : ctx.avgGoals;
+  const mk1 = (ctx.mkt && ctx.mkt[f.fid]) || (ctx.odds && ctx.odds[f.fid] ? M.marketFromOdds(ctx.odds[f.fid]) : null);
+  const total = (mk1 && (mk1.o25 != null || mk1.ou)) ? null : ctx.avgGoals;
   const lamMarket = mk1 ? M.fitLambdas(mk1, ctx.avgGoals) : null;
   const totForElo = lamMarket ? lamMarket[0] + lamMarket[1] : (total || ctx.avgGoals);
   const E = home.elo && away.elo ? M.eloLambdas(home.elo, away.elo, totForElo) : null;
@@ -106,7 +106,7 @@ function makeMatch(f, ctx, lineups, official) {
   m.lamParts = { market: lamMarket && lamMarket.map(r4), elo: E && E.lam.map(r4), blend: bw };
   m.lineup = official ? 'resmi' : (lineups[home.id] || lineups[away.id]) ? 'muhtemel' : 'genel';
   const parts = [];
-  if (mk1) parts.push(`Piyasa (${mk1.n} bahisçi): ${(100 * mk1.w[0]).toFixed(0)}-${(100 * mk1.w[1]).toFixed(0)}-${(100 * mk1.w[2]).toFixed(0)}`);
+  if (mk1) parts.push(`Piyasa (${mk1.books.join(', ')}): ${(100 * mk1.w[0]).toFixed(0)}-${(100 * mk1.w[1]).toFixed(0)}-${(100 * mk1.w[2]).toFixed(0)}`);
   if (home.elo && away.elo) parts.push(`Elo ${home.elo}–${away.elo}`);
   if (home.out.length || away.out.length) parts.push(`Eksikler: ${[home.short + ': ' + (home.out.join(', ') || 'yok'), away.short + ': ' + (away.out.join(', ') || 'yok')].join(' · ')}`);
   m.note = parts.join('. ');
@@ -114,55 +114,59 @@ function makeMatch(f, ctx, lineups, official) {
 }
 
 // ---------- adımlar ----------
+const LGC = Object.fromEntries(C.LEAGUES.map((l) => [l.code, l]));
+function scorersFrom(fxs) {
+  const S = {};
+  for (const f of fxs) for (const side of f._leaders || []) for (const cat of side || []) {
+    if (!/goal/i.test(cat.name || cat.displayName || '')) continue;
+    for (const l of cat.leaders || []) { const id = +((l.athlete || {}).id); if (id) S[id] = Math.max(S[id] || 0, +l.value || 0); }
+  }
+  return S;
+}
 async function morning(date, prev) {
   log('== Sabah çalışması', date);
   const carry = Object.fromEntries(Object.entries((prev && prev.fixtures) || {}).filter(([, f]) => !f.scored));
   const state = { date, morning: date, fixtures: carry, ctx: {} };
-  const window = [];
+  const window = [], past = [];
   for (const L of C.LEAGUES) {
-    const r = await API.get('fixtures', { league: L.id, season: C.SEASON, from: addDays(date, -1), to: addDays(date, 7), timezone: C.TZ });
-    window.push(...(r.response || []).map(fxLite));
+    window.push(...await API.scoreboard(L, addDays(date, -1), addDays(date, 7), ymd, hm));
+    past.push(...(await API.scoreboard(L, addDays(date, -40), addDays(date, -1), ymd, hm)).filter((f) => FIN.has(f.status)));
   }
+  const strip = (f) => { const { _odds, _leaders, ...x } = f; return x; };
   window.sort((a, b) => a.ts - b.ts);
   const todays = window.filter((f) => f.date === date);
-  const upcoming = window.filter((f) => f.date > date).slice(0, 40);
-  const day = { date, updated: NOW.toISOString(), leagues: C.LEAGUES, tables: {}, matches: [], results: {}, importance: {}, upcoming, api: null };
-  if (!todays.length) {
-    log('Bugün maç yok.'); finish(day, state); return;
-  }
+  const upcoming = window.filter((f) => f.date > date).slice(0, 40).map(strip);
+  const day = { date, updated: NOW.toISOString(), leagues: C.LEAGUES, tables: {}, matches: [], results: {}, importance: {}, upcoming, api: null, source: 'ESPN + ClubElo' };
+  if (!todays.length) { log('Bugün maç yok.'); finish(day, state); return; }
   const elo = await ELO.load(date, P('cache/elo.json'));
   log('ClubElo kulüp sayısı:', elo.length);
-  const ctx = { elo, used: new Set(), stats: {}, scorers: {}, inj: {}, odds: {}, avgGoals: 2.9 };
+  const ctx = { elo, used: new Set(), stats: {}, scorers: scorersFrom(past.concat(todays)), inj: {}, odds: {}, mkt: {}, avgGoals: 2.9 };
   const lineups = {};
   for (const L of C.LEAGUES) {
     const lf = todays.filter((f) => f.league === L.code); if (!lf.length) continue;
-    // puan durumu
-    const st = await API.get('standings', { league: L.id, season: C.SEASON });
-    day.tables[L.code] = standRows(st.response);
+    day.tables[L.code] = await API.standings(L);
     const T = day.tables[L.code], gp = T.reduce((s, t) => s + t.o, 0);
     if (gp > 20) ctx.avgGoals = Math.min(3.4, Math.max(2.4, (2 * T.reduce((s, t) => s + t.gf, 0)) / gp));
-    // oranlar
-    const odds = await API.all('odds', { league: L.id, season: C.SEASON, date });
-    for (const o of odds) ctx.odds[o.fixture.id] = o;
-    // sakat / cezalı
-    const inj = await API.get('injuries', { league: L.id, season: C.SEASON, date });
-    for (const x of inj.response || []) (ctx.inj[x.team.id] || (ctx.inj[x.team.id] = [])).push({ id: x.player.id, name: x.player.name, type: x.player.type || '', reason: x.player.reason || '' });
-    // gol krallığı
-    const ts = await API.get('players/topscorers', { league: L.id, season: C.SEASON });
-    for (const x of ts.response || []) { const g = (x.statistics || [])[0]; ctx.scorers[x.player.id] = (g && g.goals && g.goals.total) || 0; }
-    // muhtemel 11: her takımın bu turnuvadaki son maç kadrosu (+ oyuncu istatistikleri)
-    const last = await API.get('fixtures', { league: L.id, season: C.SEASON, last: 40, timezone: C.TZ });
-    const prevFor = {};
-    for (const f of (last.response || []).sort((a, b) => b.fixture.timestamp - a.fixture.timestamp)) for (const s of ['home', 'away']) if (!prevFor[f.teams[s].id]) prevFor[f.teams[s].id] = f.fixture.id;
-    const need = [...new Set(lf.flatMap((f) => [prevFor[f.home.id], prevFor[f.away.id]]).filter(Boolean))];
-    for (const ids of chunk(need, 20)) {
-      const r = await API.get('fixtures', { ids: ids.join('-') });
-      Object.assign(ctx.stats, SQ.collectStats(r.response || []));
-      for (const f of r.response || []) for (const lu of f.lineups || []) lineups[lu.team.id] = lu;
+    // oranlar: scoreboard'da yoksa maç özetinden
+    for (const f of lf) {
+      let o = f._odds;
+      if (!o) { const sm = await API.summary(L, f.fid); o = API.oddsFrom(null, sm); }
+      if (o) ctx.mkt[f.fid] = M.marketFromSimple(o);
     }
+    // muhtemel 11: her takımın bu turnuvadaki son iki maçı (kadro + oyuncu istatistiği)
+    const pl = past.filter((f) => f.league === L.code).sort((a, b) => b.ts - a.ts);
+    const need = new Set();
+    for (const f of lf) for (const t of [f.home.id, f.away.id]) pl.filter((x) => x.home.id === t || x.away.id === t).slice(0, 2).forEach((x) => need.add(x.fid));
+    const latest = {};
+    for (const fid of need) {
+      const ev = pl.find((x) => x.fid === fid), sm = await API.summary(L, fid), r = API.lineupsFrom(sm);
+      API.mergeStats(ctx.stats, r.stats);
+      for (const [tid, lu] of Object.entries(r.lineups)) if (!latest[tid] || latest[tid].ts < ev.ts) latest[tid] = { ts: ev.ts, lu };
+    }
+    for (const [tid, x] of Object.entries(latest)) if ((x.lu.startXI || []).length === 11) lineups[tid] = x.lu;
   }
-  // takım bazında son kadro, yalnız bugünkü takımlar için kullanılır
-  for (const f of todays) {
+  for (const f0 of todays) {
+    const f = strip(f0);
     const m = makeMatch(f, ctx, lineups, false);
     log(`${f.time} ${m.home.name} – ${m.away.name} | λ ${m.home.lam}-${m.away.lam} | piyasa ${m.lamParts.market} | Elo ${m.lamParts.elo} | kadro ${m.lineup}`);
     m.home.anchorXI = m.home.xi.map((p) => ({ ...p })); m.away.anchorXI = m.away.xi.map((p) => ({ ...p }));
@@ -170,7 +174,7 @@ async function morning(date, prev) {
     const res = runSims(m, 1000 + (m.fid % 1000));
     day.results[m.id] = res;
     logPrediction(m, res, 'sabah');
-    state.fixtures[m.fid] = { ts: f.ts, lineup: false, scored: false, league: f.league };
+    state.fixtures[m.fid] = { ts: f.ts, lineup: false, scored: false, league: f.league, date: f.date };
   }
   for (const L of C.LEAGUES) {
     const ms = day.matches.filter((m) => m.league === L.code);
@@ -181,38 +185,36 @@ async function morning(date, prev) {
 }
 
 async function lineupsRun(date, state) {
-  const day = rd(`days/${date}.json`, null); if (!day) return;
+  const day = rd(`days/${date}.json`, null); if (!day) return false;
   const nowS = NOW.getTime() / 1000;
   const due = Object.entries(state.fixtures).filter(([, f]) => !f.lineup && f.ts - nowS < C.LINEUP_WINDOW_MIN * 60 && f.ts - nowS > -20 * 60).map(([id]) => +id);
   if (!due.length) { log('Kadro beklenen maç yok.'); return false; }
   log('== Resmi 11 kontrolü:', due.join(','));
   const elo = await ELO.load(date, P('cache/elo.json'));
-  const ctx = { elo, used: new Set(day.matches.flatMap((m) => [m.home.short, m.away.short])), odds: {}, avgGoals: 2.9, ...state.ctx };
+  const ctx = { elo, odds: {}, mkt: {}, avgGoals: 2.9, ...state.ctx };
   let changed = false;
-  for (const ids of chunk(due, 20)) {
-    const r = await API.get('fixtures', { ids: ids.join('-'), timezone: C.TZ });
-    for (const f of r.response || []) {
-      const lus = f.lineups || [];
-      if (lus.length < 2 || !lus.every((l) => (l.startXI || []).length === 11)) continue;
-      const i = day.matches.findIndex((m) => m.fid === f.fixture.id); if (i < 0) continue;
-      const old = day.matches[i], lineups = {}; for (const l of lus) lineups[l.team.id] = l;
-      const m = makeMatch(fxLite(f), { ...ctx, used: new Set() }, lineups, true);
-      // piyasa ve λ sabah değeri: kadro farkının etkisi oyuncu puanlarından gelir
-      m.home.short = old.home.short; m.away.short = old.away.short;
-      m.home.lam = old.home.lam; m.away.lam = old.away.lam; m.market = old.market; m.eloP = old.eloP; m.lamParts = old.lamParts; m.note = old.note;
-      m.home.anchorXI = old.home.anchorXI || old.home.xi; m.away.anchorXI = old.away.anchorXI || old.away.xi;
-      m.home.out = old.home.out; m.away.out = old.away.out;
-      m.home.bench = m.home.bench.length ? m.home.bench : old.home.bench; m.away.bench = m.away.bench.length ? m.away.bench : old.away.bench;
-      const res = runSims(m, 2000 + (m.fid % 1000));
-      day.matches[i] = m; day.results[m.id] = res; logPrediction(m, res, 'resmi11');
-      state.fixtures[f.fixture.id].lineup = true; changed = true;
-      log(`Resmi 11: ${m.home.name}–${m.away.name} | 1/X/2 ${res.w.map((x) => (100 * x).toFixed(1)).join('/')}`);
-    }
+  for (const fid of due) {
+    const i = day.matches.findIndex((m) => m.fid === fid); if (i < 0) continue;
+    const old = day.matches[i], L = LGC[old.league];
+    const r = API.lineupsFrom(await API.summary(L, fid));
+    const lh = r.lineups[old.home.code], la = r.lineups[old.away.code];
+    if (!lh || !la || lh.startXI.length !== 11 || la.startXI.length !== 11) continue;
+    const lineups = { [old.home.code]: lh, [old.away.code]: la };
+    const f = { ...old, home: { id: old.home.id, name: old.home.name, logo: old.home.logo }, away: { id: old.away.id, name: old.away.name, logo: old.away.logo } };
+    const m = makeMatch(f, { ...ctx, used: new Set() }, lineups, true);
+    m.home.short = old.home.short; m.away.short = old.away.short;
+    m.home.lam = old.home.lam; m.away.lam = old.away.lam; m.market = old.market; m.eloP = old.eloP; m.lamParts = old.lamParts; m.note = old.note;
+    m.home.anchorXI = old.home.anchorXI || old.home.xi; m.away.anchorXI = old.away.anchorXI || old.away.xi;
+    m.home.out = old.home.out; m.away.out = old.away.out;
+    const res = runSims(m, 2000 + (m.fid % 1000));
+    day.matches[i] = m; day.results[m.id] = res; logPrediction(m, res, 'resmi11');
+    state.fixtures[fid].lineup = true; changed = true;
+    log(`Resmi 11: ${m.home.name}–${m.away.name} | 1/X/2 ${res.w.map((x) => (100 * x).toFixed(1)).join('/')}`);
   }
   if (changed) {
     for (const L of C.LEAGUES) {
-      const ms = day.matches.filter((m) => m.league === L.code && m.status === 'NS');
-      if (ms.length && day.tables[L.code] && day.tables[L.code].length) day.importance[L.code] = importance(day.tables[L.code], day.matches.filter((m) => m.league === L.code), C.N_NIGHT);
+      const ms = day.matches.filter((m) => m.league === L.code);
+      if (ms.length && day.tables[L.code] && day.tables[L.code].length) day.importance[L.code] = importance(day.tables[L.code], ms, C.N_NIGHT);
     }
     day.updated = NOW.toISOString(); finish(day, state);
   }
@@ -221,23 +223,20 @@ async function lineupsRun(date, state) {
 
 async function resultsRun(state) {
   const nowS = NOW.getTime() / 1000;
-  const due = Object.entries(state.fixtures).filter(([, f]) => !f.scored && nowS - f.ts > 110 * 60).map(([id]) => +id);
+  const due = Object.entries(state.fixtures || {}).filter(([, f]) => !f.scored && nowS - f.ts > 110 * 60);
   if (!due.length) { log('Sonuç beklenen maç yok.'); return false; }
-  log('== Sonuçlar:', due.join(','));
-  const RES = rd('log/results.json', {});
-  const days = new Set();
-  for (const ids of chunk(due, 20)) {
-    const r = await API.get('fixtures', { ids: ids.join('-'), timezone: C.TZ });
-    for (const f of r.response || []) {
-      const x = fxLite(f);
-      if (!FIN.has(x.status) && !['PST', 'CANC', 'ABD', 'AWD', 'WO'].includes(x.status)) continue;
-      const scorers = (f.events || []).filter((e) => e.type === 'Goal' && e.detail !== 'Missed Penalty').map((e) => ({ t: e.team.id, n: e.player && e.player.name, m: e.time.elapsed + (e.time.extra ? '+' + e.time.extra : ''), og: e.detail === 'Own Goal', pen: e.detail === 'Penalty' }));
-      RES[x.fid] = { ft: x.goals, ht: x.ht, status: x.status, date: x.date, scorers };
-      state.fixtures[x.fid].scored = true; days.add(x.date);
-    }
+  log('== Sonuçlar:', due.map(([id]) => id).join(','));
+  const RES = rd('log/results.json', {}), days = new Set(), seen = {};
+  for (const [id, f] of due) {
+    const L = LGC[f.league], d = f.date || ymd(new Date(f.ts * 1000)), key = L.code + d;
+    if (!seen[key]) seen[key] = await API.scoreboard(L, addDays(d, -1), addDays(d, 1), ymd, hm);
+    const x = seen[key].find((e) => e.fid === +id); if (!x) continue;
+    if (!FIN.has(x.status) && !['PST', 'CANC'].includes(x.status)) continue;
+    RES[x.fid] = { ft: x.goals, ht: x.ht, status: x.status, date: x.date, scorers: x.scorers };
+    state.fixtures[id].scored = true; days.add(x.date);
   }
   wr('log/results.json', RES);
-  for (const d of days) { // gün dosyasına gerçek sonucu yaz
+  for (const d of days) {
     const day = rd(`days/${d}.json`, null); if (!day) continue;
     for (const m of day.matches) if (RES[m.fid]) { m.result = RES[m.fid]; m.status = RES[m.fid].status; }
     wr(`days/${d}.json`, day);
@@ -301,7 +300,7 @@ function tune() {
 
 // ---------- çıktı ----------
 function finish(day, state) {
-  day.api = { calls: API.stats.calls, remaining: API.stats.remaining, limit: API.stats.limit };
+  day.api = { calls: API.stats.calls };
   wr(`days/${day.date}.json`, day);
   wr('state.json', state);
   const idx = rd('index.json', { days: [] });
@@ -309,7 +308,7 @@ function finish(day, state) {
   idx.days = [{ date: day.date, n: day.matches.length, matches: day.matches.map(slim) }].concat(idx.days.filter((d) => d.date !== day.date)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 30);
   idx.updated = NOW.toISOString(); idx.today = ymd(NOW); idx.upcoming = day.upcoming || idx.upcoming || [];
   wr('index.json', idx);
-  log(`Yazıldı: days/${day.date}.json · API istekleri ${API.stats.calls} · kalan kota ${API.stats.remaining}`);
+  log(`Yazıldı: days/${day.date}.json · veri isteği ${API.stats.calls}`);
 }
 
 (async () => {
