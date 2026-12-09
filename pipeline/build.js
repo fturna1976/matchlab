@@ -330,4 +330,5 @@ function finish(day, state) {
     process.exitCode = 1;
   }
   log(API.stats.log.join('\n'));
+  try { wr('debug/last-run.json', { t: NOW.toISOString(), mode, log: API.stats.log.slice(-80) }); } catch (e) {}
 })();

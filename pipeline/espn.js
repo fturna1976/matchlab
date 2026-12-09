@@ -12,7 +12,7 @@ async function get(url) {
   for (let t = 0; t < 3; t++) {
     try {
       const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 MatchLab' } });
-      if (r.ok) { const j = await r.json(); stats.log.push('OK ' + url.replace(/https:\/\/[^/]+/, '')); await sleep(350); return j; }
+      if (r.ok) { const j = await r.json(); stats.log.push('OK ' + url.replace(/https:\/\/[^/]+/, '') + ' keys=' + Object.keys(j).join(',') + (j.events ? ' events=' + j.events.length : '')); await sleep(350); return j; }
       stats.log.push(r.status + ' ' + url);
     } catch (e) { stats.log.push('ERR ' + url + ' ' + e.message); }
     await sleep(1500);
