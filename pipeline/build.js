@@ -130,7 +130,7 @@ async function morning(date, prev) {
   const window = [], past = [];
   for (const L of C.LEAGUES) {
     window.push(...await API.scoreboard(L, addDays(date, -1), addDays(date, 7), ymd, hm));
-    past.push(...(await API.scoreboard(L, addDays(date, -40), addDays(date, -1), ymd, hm)).filter((f) => FIN.has(f.status)));
+    past.push(...(await API.scoreboard(L, addDays(date, -30), addDays(date, -1), ymd, hm)).filter((f) => FIN.has(f.status)));
   }
   const strip = (f) => { const { _odds, _leaders, ...x } = f; return x; };
   window.sort((a, b) => a.ts - b.ts);

@@ -6,7 +6,7 @@ const MOCK = process.env.ESPN_MOCK;
 const stats = { calls: 0, log: [] };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function get(url) {
+async function get(url, once) {
   stats.calls++;
   if (MOCK) { const f = path.join(MOCK, url.replace(/[^\w]+/g, '_').slice(-180) + '.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; }
   for (let t = 0; t < 3; t++) {
@@ -14,6 +14,7 @@ async function get(url) {
       const r = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 MatchLab' } });
       if (r.ok) { const j = await r.json(); stats.log.push('OK ' + url.replace(/https:\/\/[^/]+/, '') + ' keys=' + Object.keys(j).join(',') + (j.events ? ' events=' + j.events.length : '')); await sleep(350); return j; }
       stats.log.push(r.status + ' ' + url);
+      if (r.status === 400 || r.status === 404) return {};
     } catch (e) { stats.log.push('ERR ' + url + ' ' + e.message); }
     await sleep(1500);
   }
@@ -70,9 +71,18 @@ function fxFrom(ev, L, tzYmd, tzHm) {
     ht: hs.length >= 1 && as.length >= 1 && status !== 'NS' ? [hs[0], as[0]] : null, scorers, _odds: oddsFrom(c), _leaders: [H, A].map((x) => x.leaders || []) };
 }
 
+const addD = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 async function scoreboard(L, from, to, tzYmd, tzHm) {
-  const j = await get(`${BASE}${L.slug}/scoreboard?dates=${ymd8(from)}-${ymd8(to)}&limit=300`);
-  return (j.events || []).map((ev) => fxFrom(ev, L, tzYmd, tzHm));
+  let j = await get(`${BASE}${L.slug}/scoreboard?dates=${ymd8(from)}-${ymd8(to)}`, true);
+  let evs = j.events;
+  if (!evs) { // aralık desteklenmezse gün gün
+    evs = []; const seen = new Set();
+    for (let d = from; d <= to; d = addD(d, 1)) {
+      const k = await get(`${BASE}${L.slug}/scoreboard?dates=${ymd8(d)}`, true);
+      for (const e of k.events || []) if (!seen.has(e.id)) { seen.add(e.id); evs.push(e); }
+    }
+  }
+  return evs.map((ev) => fxFrom(ev, L, tzYmd, tzHm));
 }
 async function standings(L) {
   const j = await get(`${STAND}${L.slug}/standings`);
