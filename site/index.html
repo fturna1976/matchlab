@@ -185,7 +185,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
   <div class="hrow2"><button class="allb" id="allBtn" aria-label="Tüm tahminleri tek ekranda gör"><small>Tüm tahminler</small><b>▦ Tek ekran</b></button>
   <nav class="chips" id="chips" aria-label="Maç seç"></nav></div>
 </div></header>
-<dialog id="allDlg" aria-labelledby="allDT"><div class="ah"><h2 id="allDT">Tüm tahminler</h2><p id="allDS"></p><form method="dialog"><button class="x" aria-label="Kapat">✕</button></form></div><div class="ab"><div class="scroll"><table class="tbl" id="allT2"><thead></thead><tbody></tbody></table></div><p class="lgd">Yüzde olasılıklar · en yüksek 1-X-2 yeşil · İY / MS skor: en olası ilk yarı ve maç skoru · Ü2,5: 2,5 üst · KG: karşılıklı gol. Satıra dokununca o maç açılır.</p></div></dialog>
+<dialog id="allDlg" aria-labelledby="allDT"><div class="ah"><h2 id="allDT">Tüm tahminler</h2><p id="allDS"></p><form method="dialog"><button class="x" aria-label="Kapat">✕</button></form></div><div class="ab"><div class="scroll"><table class="tbl" id="allT2"><thead></thead><tbody></tbody></table></div><p class="lgd">Yüzde olasılıklar · en yüksek 1-X-2 yeşil · İY / MS: en olası ilk yarı ve maç sonu skoru · Ü2,5: 2,5 üst · KG: karşılıklı gol. Satıra dokununca o maç açılır.</p></div></dialog>
 <dialog id="infoDlg" aria-labelledby="infoT"><form method="dialog"><button class="x" aria-label="Kapat">✕</button></form><div id="infoBody"></div></dialog>
 
 <style>
@@ -524,7 +524,7 @@ body.night .ltw{max-height:none}
 .meth{margin-top:18px;font-size:15px;color:var(--mute);max-width:80ch}
 .meth summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:44px;display:flex;align-items:center}
 .tbl td.best{font-weight:700;color:var(--turf)}
-@media(max-width:600px){.tbl{font-size:13px}.tbl th,.tbl td{padding:6px 3px}.tbl .lg{display:none}.tbl .sm{display:inline}.tbl .iy{display:none}}
+@media(max-width:600px){.tbl{font-size:13px}.tbl th,.tbl td{padding:6px 3px}.tbl .lg{display:none}.tbl .sm{display:inline}.tbl .iy{display:none}#allT2 .iy{display:table-cell}#allT2 th,#allT2 td{padding:6px 2px}#allT2{font-size:12.5px}}
 </style>
 <section class="band all" aria-label="Tüm maçlar"><div class="wrap">
   <h2 id="allTitle">Gecenin tüm maçları</h2>
@@ -802,7 +802,7 @@ function predCard() {
 }
 function allTable() {
   const day = MS[cur].day, hasRes = MS.some((m) => m.day === day && m.result), p0 = (x) => Math.round(100 * x);
-  $('allT').querySelector('thead').innerHTML = `<tr><th>Maç</th>${hasRes ? '<th>Sonuç</th>' : ''}<th class="n">1</th><th class="n">X</th><th class="n">2</th><th class="iy">İY skor</th><th>MS skor</th><th class="n">Ü2,5</th><th class="n">KG</th></tr>`;
+  $('allT').querySelector('thead').innerHTML = `<tr><th>Maç</th>${hasRes ? '<th>Sonuç</th>' : ''}<th class="n">1</th><th class="n">X</th><th class="n">2</th><th class="iy">İY</th><th>MS</th><th class="n">Ü2,5</th><th class="n">KG</th></tr>`;
   $('allTitle').textContent = `${day} · bütün maçların tahmini`;
   $('allT').querySelector('tbody').innerHTML = MS.map((m, i) => {
     if (m.day !== day) return '';
