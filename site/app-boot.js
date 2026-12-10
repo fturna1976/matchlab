@@ -59,27 +59,85 @@
     return { MS, PRE, BASES, IMPS, DAYS };
   }
 
+  // ---------- Başarı karnesi + öğrenme günlüğü (üstteki 📊 düğmesi) ----------
+  const NEED = 200; // güvenilir karar için gereken maç sayısı
+  const pct = (x) => (x == null ? '–' : '%' + Math.round(100 * x));
+  const dt = (iso) => new Date(iso.length <= 10 ? iso + 'T12:00:00Z' : iso).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short' });
+  const f3 = (x) => (x == null ? '–' : x.toFixed(3).replace('.', ','));
   function perf(P) {
-    if (!P || !P.total || !P.total.model || !P.total.model.n) {
-      $('perf').hidden = false; $('perf').querySelectorAll('h3,.sub+.cal,.cal,.calx,.scroll,h3+.sub').forEach((e) => { e.hidden = true; }); $('perfSub').hidden = false; $('perfSub').textContent = 'Henüz sonuçlanan maç yok. İlk maç gecesinden sonra model, bahis piyasasıyla karşılaştırılarak burada puanlanır.'; return;
-    }
     $('perf').hidden = false;
-    const M = P.total.model, K = P.total.market || {}, E = P.total.elo || {};
-    $('perfSub').textContent = `${M.n} maç · son güncelleme ${new Date(P.updated).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' })}. Karşılaştırma: bahis piyasasının marjı temizlenmiş olasılıkları (piyasa, yenmesi en zor ölçüt).`;
-    const cmp = (a, b, low) => (a == null || b == null ? '' : `<span class="vs">piyasa ${typeof b === 'number' && b < 1.5 && !low ? pc(b) : b.toFixed ? b.toFixed(3).replace('.', ',') : b} · </span><span class="${(low ? a <= b : a >= b) ? 'better' : 'worse'}">${(low ? a <= b : a >= b) ? 'iyi' : 'geride'}</span>`);
-    $('perfK').innerHTML = [
-      ['Favori tuttu (1X2)', pc(M.hit), cmp(M.hit, K.hit)],
-      ['RPS (düşük iyi)', M.rps != null ? M.rps.toFixed(3).replace('.', ',') : '–', cmp(M.rps, K.rps, true)],
-      ['Kesin skor (1. tahmin)', pc(M.exact), ''],
-      ['Kesin skor (ilk 3)', pc(M.top3), ''],
-      ['2.5 Üst/Alt doğru', pc(M.o25hit), ''],
-      ['İlk yarı sonucu doğru', pc(M.htHit), ''],
-    ].map(([k, v, c]) => `<div><small>${k}</small><b class="num">${v}</b>${c ? `<small>${c}</small>` : ''}</div>`).join('');
-    const cal = P.calib || [];
-    $('cal').innerHTML = cal.map((b) => (b ? `<div style="height:${Math.max(2, 100 * b.y)}%" title="${b.n} olasılık · gerçekleşme ${pc(b.y)}"><i style="bottom:${100 * b.p}%;position:absolute"></i></div>` : '<div style="height:0"></div>')).join('');
-    $('cal').querySelectorAll('i').forEach((i) => { const h = parseFloat(i.style.bottom); i.style.bottom = ''; i.style.top = `calc(${100 - h}% - ${100 - parseFloat(i.parentElement.style.height)}%)`; });
-    $('calx').innerHTML = cal.map((_, i) => `<span>%${i * 10}–${i * 10 + 10}</span>`).join('');
-    $('perfT').querySelector('tbody').innerHTML = (P.rows || []).slice(0, 40).map((r) => `<tr><td class="num">${esc(r.date.slice(5))}</td><td>${esc(r.match)}</td><td class="num"><b>${esc(r.ft)}</b>${r.ht ? ` (İY ${esc(r.ht)})` : ''}</td><td class="num">${r.model ? pc(r.model.p) + (r.model.hit ? ' ✓' : '') : '–'}</td><td class="num">${r.market ? pc(r.market.p) + (r.market.hit ? ' ✓' : '') : '–'}</td><td>${r.model && r.model.exact ? '✓' : r.model && r.model.top3 ? 'ilk 3' : '–'}</td></tr>`).join('');
+    const M = P && P.total && P.total.model;
+    $('perfSub').textContent = M && M.n ? `${M.n} maç puanlandı · model ile bahis piyasası karşılaştırması ve modelin neler öğrendiği` : 'İlk maç gecesinden sonra model, bahis piyasasıyla karşılaştırılarak puanlanır.';
+  }
+  function karneScore(P) {
+    const M = P && P.total && P.total.model, K = (P && P.total && P.total.market) || {};
+    if (!M || !M.n) return '<div class="kv0"><span class="bdg">Henüz veri yok</span><h3>İlk maç gecesinden sonra burada puan çıkar.</h3><p>Her maç bitince model, bahis piyasasıyla aynı ölçüyle puanlanır.</p></div>';
+    const n = M.n, sk = K.rps ? (K.rps - M.rps) / K.rps : 0; // + : model piyasadan iyi
+    const early = n < 30, badge = early ? ['', 'Henüz erken'] : sk > 0.02 ? ['up', 'Piyasanın önünde'] : sk < -0.02 ? ['dn', 'Piyasanın gerisinde'] : ['eq', 'Piyasayla başa baş'];
+    const pos = Math.max(2, Math.min(98, 50 + sk * 250)); // ±%20 → kenarlar
+    const head = sk >= 0 ? `Model bu ${n} maçta piyasadan <b>%${Math.round(100 * sk)} daha isabetli</b>.` : `Model bu ${n} maçta piyasadan <b>%${Math.round(-100 * sk)} daha az isabetli</b>.`;
+    const tile = (lab, v, sub) => `<div><small>${lab}</small><b class="num">${v}</b><small>${sub}</small></div>`;
+    const R = (P.rows || []), hn = (k) => R.filter((r) => r[k] && r[k].hit).length;
+    const o25 = R.filter((r) => r.model && r.model.o25hit).length, ht = R.filter((r) => r.model && r.model.htHit != null), htok = ht.filter((r) => r.model.htHit).length;
+    const top3 = R.filter((r) => r.model && r.model.top3).length;
+    const list = R.slice(0, 30).map((r) => {
+      const m = r.model || {}, k = r.market || {}, better = m.p != null && k.p != null ? (m.p >= k.p ? 'w' : 'l') : '';
+      return `<li><span class="${m.hit ? 'ok' : 'no'}">${m.hit ? '✓' : '✗'}</span><span>${esc(r.match)} <b class="num">${esc(r.ft)}</b>${r.ht ? ` <small>İY ${esc(r.ht)} · ${esc(dt(r.date))}</small>` : `<small>${esc(dt(r.date))}</small>`}</span><span class="pp">model <b class="${better}">${pct(m.p)}</b><small>piyasa ${pct(k.p)}</small></span></li>`;
+    }).join('');
+    return `<div class="kv0"><div class="kl"><span class="bdg ${badge[0]}">${badge[1]}</span><span class="num" style="color:var(--mute);font-size:13px">${n} maç</span></div>
+      <h3>${head}</h3>
+      <div class="gauge" aria-hidden="true"><i style="left:${pos}%"></i></div><div class="gl"><span>Piyasanın gerisinde</span><span>Piyasa</span><span>Önünde</span></div>
+      <p>Ölçü: her maçta 1-X-2 olasılıklarının ne kadar isabetli olduğu (RPS). Bahis piyasası en zor rakiptir; onu uzun vadede yakalamak bile iyi sonuçtur.</p>
+      <div class="kprog"><div class="bar"><i style="width:${Math.min(100, (100 * n) / NEED)}%"></i></div><small>Güvenilir karar için ${n} / ${NEED} maç. ${early ? 'Az maçta tek bir sürpriz gece sonucu çok oynatır.' : ''}</small></div></div>
+      <div class="ktile">
+        ${tile('Favori tuttu', `${hn('model')}/${n}`, `piyasa ${hn('market')}/${n}`)}
+        ${tile('2,5 üst/alt doğru', `${o25}/${n}`, 'model %50 eşiği')}
+        ${tile('İlk yarı sonucu doğru', ht.length ? `${htok}/${ht.length}` : '–', 'İY 1-X-2')}
+        ${tile('Skor ilk 3 tahminde', `${top3}/${n}`, 'kesin skor zor bir hedef')}
+      </div>
+      <h3 class="kh3">Maç maç</h3><p style="margin:0 0 4px;font-size:12.5px;color:var(--mute)">✓/✗: modelin favorisi tuttu mu · sağda: gerçekleşen sonuca verilen olasılık (yeşil: model piyasadan iyi bildi)</p>
+      <ul class="kml">${list}</ul>
+      <details class="kexp"><summary>Dünyada başarı nasıl ölçülür?</summary>
+        <p><b>Tuttu/tutmadı tek başına yanıltır.</b> %40 olasılık verilen favori 10 maçın 6'sında kaybeder; bu modelin hatası değildir. Bu yüzden araştırmacılar ve profesyonel tahminciler olasılığın kendisini puanlar.</p>
+        <p><b>RPS (Ranked Probability Score)</b> futbolda en yaygın ölçüdür: ev sahibi galibiyetine %60 verip beraberlik çıkması, deplasman galibiyeti çıkmasından daha az cezalandırılır. Düşük olan iyidir.</p>
+        <p><b>Kıyas: bahis piyasası.</b> Kapanış oranları dünyadaki en güçlü tahmin kaynağı kabul edilir. Model piyasaya yaklaştıkça iyi, uzun vadede geçerse çok iyi demektir.</p>
+        <p><b>Örneklem:</b> bir gecelik 9 maç gürültüdür. Anlamlı karar için birkaç yüz maç gerekir; bu sezon boyunca birikecek.</p></details>`;
+  }
+  function karneLearn(P) {
+    const L = (P && P.learn) || {}, T = L.tuning, PI = L.pi, log = (L.log || []).slice().reverse(), M = P && P.total && P.total.model, need = L.need || 15;
+    const W = (T && T.blend) || { market: 0.6, form: 0.15, pi: 0.15, elo: 0.1 }, nm = { market: 'Piyasa', form: 'Sezon formu', pi: 'Takım gücü', elo: 'Elo' };
+    const bars = Object.entries(W).map(([k, v]) => `<div class="wbar"><span>${nm[k] || k}${k === 'elo' ? ' <small>(veri yok)</small>' : ''}</span><span><i style="width:${Math.round(100 * v)}%"></i></span><span class="num">${pct(v)}</span></div>`).join('');
+    const n = (M && M.n) || 0;
+    const item = (e) => {
+      if (e.kind === 'sonuc') {
+        const mb = e.model.rps <= e.market.rps;
+        const tune = e.tune && e.tune.wait != null ? `Ağırlık ayarı için ${e.tune.wait}/${e.tune.need} maç birikti; henüz değişiklik yok.` : e.tune ? `<b>Ayar değişti:</b> ${Object.keys(e.tune.to.blend).map((k) => `${nm[k] || k} ${pct(e.tune.from.blend[k])}→${pct(e.tune.to.blend[k])}`).join(', ')}; gol çarpanı ${(e.tune.from.goalMult || 1).toFixed(2)}→${e.tune.to.goalMult.toFixed(2)}, ev sahibi çarpanı ${(e.tune.from.homeMult || 1).toFixed(2)}→${e.tune.to.homeMult.toFixed(2)}.` : '';
+        return `<li><time>${esc(dt(e.date || e.t))}</time><b>${e.n} maç sonucu işlendi.</b> Model favoriyi ${e.model.hit}/${e.n}, piyasa ${e.market.hit}/${e.n} tutturdu. Hata payı (RPS) model ${f3(e.model.rps)} · piyasa ${f3(e.market.rps)} → ${mb ? 'model daha isabetliydi' : 'piyasa daha isabetliydi'}.<br>En büyük sürpriz: <b>${esc(e.surprise.match)} ${esc(e.surprise.ft)}</b> (model bu sonuca ${pct(e.surprise.p)} vermişti).<br>${tune}</li>`;
+      }
+      if (e.kind === 'puan') return `<li class="pu"><time>${esc(dt(e.t))}</time><b>Takım puanları güncellendi:</b> ${e.k} yeni maç öğrenildi (toplam ${e.total}).${e.up && e.up.length ? `<br>Yükselen: ${e.up.map((x) => `${esc(x.team)} +${x.d.toFixed(2)}`).join(', ')}` : ''}${e.down && e.down.length ? `<br>Düşen: ${e.down.map((x) => `${esc(x.team)} ${x.d.toFixed(2)}`).join(', ')}` : ''}</li>`;
+      return '';
+    };
+    return `<div class="kv0"><span class="bdg">Öğrenme durumu</span>
+      <h3>Takım gücü ${PI ? PI.n.toLocaleString('tr-TR') : '–'} maçtan öğrenildi${PI ? ` (${PI.teams} takım)` : ''}.</h3>
+      <p>Avrupa kupaları ve 24 ulusal ligin bu sezonki her maçı, takım puanlarını her sabah günceller.</p>
+      <div class="kprog"><div class="bar"><i style="width:${Math.min(100, (100 * n) / need)}%"></i></div><small>${n >= need ? 'Bileşen ağırlıkları her maç gecesinden sonra yeniden ayarlanıyor.' : `Bileşen ağırlıklarının ilk ayarı ${need} maçta başlar: ${n}/${need}.`}</small></div></div>
+      <h3 class="kh3">Tahmin şu kaynakların karışımı</h3>${bars}
+      <p style="font-size:12.5px;color:var(--mute);margin:4px 0 0">Model, geçmiş sonuçlara en iyi uyan karışımı kendisi bulur; az veride başlangıç değerlerine yakın kalır ki tek bir sürpriz gece onu savurmasın.</p>
+      <h3 class="kh3">Öğrenme günlüğü</h3>${log.length ? `<ul class="ktl">${log.map(item).join('')}</ul>` : '<p style="color:var(--mute)">İlk maç gecesinden sonra burada kayıt başlar.</p>'}`;
+  }
+  function karne(tab) {
+    const d = $('karneDlg'), P = PERF;
+    d.querySelectorAll('.ktabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === tab)));
+    $('karneT').textContent = tab === 'learn' ? 'Ne öğrendi?' : 'Başarı karnesi';
+    $('karneS').textContent = P && P.updated ? `Son güncelleme ${new Date(P.updated).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
+    $('karneB').innerHTML = tab === 'learn' ? karneLearn(P) : karneScore(P);
+    if (!d.open) d.showModal(); d.scrollTop = 0;
+  }
+  function wireKarne() {
+    $('karneBtn').addEventListener('click', () => karne('score'));
+    $('karneTeaser').addEventListener('click', () => karne('score'));
+    $('karneDlg').querySelector('.ktabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) karne(b.dataset.k); });
+    $('karneDlg').addEventListener('click', (e) => { if (e.target === $('karneDlg')) $('karneDlg').close(); });
   }
 
   function upcoming(list) {
@@ -114,7 +172,8 @@
       <li><b>Maçı izle</b>: olası bir maçı dakika dakika canlı izlersin; skor, lig sırası ve puan tablosu anlık değişir. Her izleme farklı biter, tahmin değildir.</li>
       <li><b>Sahadaki oyuncuya dokunursan</b> onu kadrodan çıkarırsın (ör. son dakika sakatlık haberi); izleme buna göre oynar.</li>
       <li><b>▦ Tüm tahminler</b>: günün bütün maçlarının tahminini tek ekranda görürsün; satıra dokununca o maç açılır.</li>
-      <li><b>Aşağı kaydır</b>: maçın önemi, puan durumu, bütün maçların tablosu ve en altta <b>Başarı karnesi</b>.</li></ol>`;
+      <li><b>📊 (sağ üst)</b>: Başarı karnesi — model bahis piyasasına karşı ne kadar isabetli — ve <b>Ne öğrendi?</b> günlüğü.</li>
+      <li><b>Aşağı kaydır</b>: maçın önemi, puan durumu ve bütün maçların tablosu.</li></ol>`;
     const HOW = `<div class="kp"><div><b>50.000</b><small>simülasyon / maç</small></div><div><b>4</b><small>bağımsız veri kaynağı</small></div><div><b>Her gece</b><small>kendi kendine öğrenir</small></div></div>
       <h3><span>1</span>Veri, otomatik</h3><p>Her sabah fikstür, bahis oranları, kadrolar, oyuncu istatistikleri ve puan durumu çekilir. Resmî 11'ler maçtan ~1 saat önce, sonuçlar maç bitince işlenir. Elle hiçbir şey girilmez.</p>
       <h3><span>2</span>Dört görüşün harmanı</h3><p>Bahis piyasası (marjı temizlenmiş), sezon formu, kendi öğrenen <b>takım gücü</b> (2.000+ lig ve Avrupa maçından) ve Elo ayrı ayrı beklenen gol hesaplar; hepsi tek tahminde birleşir.</p>
@@ -129,7 +188,7 @@
     $('infoDlg').showModal();
   }
   function wireUi() {
-    $('infoBtn').addEventListener('click', info);
+    $('infoBtn').addEventListener('click', info); wireKarne();
     const sb = $('sndBtn'), paint = () => { sb.textContent = window.ML_SFX && ML_SFX.on ? '🔊' : '🔇'; };
     paint(); sb.addEventListener('click', () => { if (window.ML_SFX) ML_SFX.toggle(); paint(); });
     splashGate();

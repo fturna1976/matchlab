@@ -196,7 +196,7 @@ body.night #one,body.night #oneSide,body.night .res{display:none}
 <header class="band top"><div class="wrap">
   <div class="hrow"><h1><img src="logo.svg" alt="" width="34" height="34">MatchLab</h1>
     <div class="hact"><select id="daysel" aria-label="Gün seç"></select><span id="dayl" class="dayl"></span>
-      <button class="hb" id="sndBtn" aria-label="Ses aç/kapat">🔊</button><button class="hb hbi" id="infoBtn" aria-label="MatchLab nasıl çalışır">i</button></div></div>
+      <button class="hb hbk" id="karneBtn" aria-label="Başarı karnesi ve öğrenme günlüğü">📊</button><button class="hb" id="sndBtn" aria-label="Ses aç/kapat">🔊</button><button class="hb hbi" id="infoBtn" aria-label="MatchLab nasıl çalışır">i</button></div></div>
   <p id="sub">Şampiyonlar Ligi ve Avrupa Ligi · her gün otomatik güncellenir</p>
   <div class="empty" id="empty" hidden></div>
   <div class="alertbar" id="alertBar" hidden></div>
@@ -554,6 +554,54 @@ body.night .ltw{max-height:none}
 
 <script src="engine.js"></script>
 <style>
+.hbk{font-size:17px}
+.kteaser{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;padding:12px 14px;cursor:pointer}
+.kteaser .ki{font-size:26px}.kteaser b{display:block;font-size:17px}.kteaser small{display:block;color:var(--mute);font-size:13px;margin-top:2px}.kteaser .kgo{margin-left:auto;color:var(--turf);font-weight:700;white-space:nowrap}
+#karneDlg{border:0;border-radius:18px;padding:0;width:min(640px,96vw);max-width:96vw;max-height:92vh;color:var(--ink);background:var(--bg);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+#karneDlg::backdrop{background:rgba(5,10,20,.6)}
+#karneDlg .kh{position:sticky;top:0;z-index:2;background:var(--night);color:#fff;padding:14px 56px 10px 16px}
+#karneDlg .kh h2{margin:0;font:700 24px "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+#karneDlg .kh p{margin:2px 0 0;color:#a9c3b4;font-size:13px}
+#karneDlg .x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:16px}
+#karneDlg .ktabs{display:flex;gap:6px;margin:10px -4px 0}
+#karneDlg .ktabs button{flex:1;border:1px solid rgba(255,255,255,.25);background:transparent;color:#dfe9e3;border-radius:999px;min-height:36px;font-weight:600}
+#karneDlg .ktabs button[aria-pressed=true]{background:#22c55e;border-color:#22c55e;color:#06210f}
+#karneDlg .kb{padding:12px 14px 18px}
+.kv0{border-radius:14px;padding:14px;background:var(--panel)}
+.kv0 .kl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kv0 .bdg{font:700 13px Barlow,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--line);color:var(--ink)}
+.kv0 .bdg.up{background:#1f9d55;color:#fff}.kv0 .bdg.dn{background:var(--goal);color:#fff}.kv0 .bdg.eq{background:#d6a700;color:#1b1400}
+.kv0 h3{margin:8px 0 2px;font:700 22px/1.15 "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+.kv0 p{margin:4px 0 0;color:var(--mute);font-size:14px;line-height:1.4}
+.gauge{position:relative;height:14px;border-radius:999px;margin:14px 0 4px;background:linear-gradient(90deg,#e5484d 0%,#f3b0b2 45%,#e9eef0 50%,#a7e3bf 55%,#1f9d55 100%)}
+.gauge i{position:absolute;top:-5px;width:4px;height:24px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.gauge::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:rgba(0,0,0,.35)}
+.gl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.kprog{margin-top:12px}.kprog .bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}.kprog .bar i{display:block;height:100%;background:var(--turf)}
+.kprog small{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.ktile{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
+.ktile div{background:var(--panel);border-radius:12px;padding:10px 12px}
+.ktile b{display:block;font:700 26px/1.1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+.ktile small{display:block;color:var(--mute);font-size:12.5px;line-height:1.3}
+.kh3{margin:16px 0 6px;font:700 18px "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+.kml{list-style:none;margin:0;padding:0}
+.kml li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.kml .ok{color:#1f9d55;font-weight:700}.kml .no{color:var(--goal);font-weight:700}
+.kml small{display:block;color:var(--mute);font-size:12px}
+.kml .pp{text-align:right;font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+.kml .pp b.w{color:#1f9d55}.kml .pp b.l{color:var(--goal)}
+.kexp{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.kexp summary{font-weight:600;cursor:pointer}
+.kexp p,.kexp li{font-size:14px;line-height:1.45;color:var(--ink)}
+.wbar{display:grid;grid-template-columns:96px 1fr 44px;gap:8px;align-items:center;font-size:13.5px;margin:6px 0}
+.wbar span:nth-child(2){height:10px;border-radius:999px;background:var(--line);overflow:hidden}
+.wbar span:nth-child(2) i{display:block;height:100%;background:var(--turf)}
+.ktl{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid var(--line)}
+.ktl li{position:relative;margin:0 0 14px;font-size:14px;line-height:1.45}
+.ktl li::before{content:"";position:absolute;left:-21px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--turf);border:2px solid var(--bg)}
+.ktl li.pu::before{background:#3b82f6}
+.ktl time{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.ktl b{font-weight:700}
 .perf{background:var(--panel)}
 .perf h2,.upc h2{font-size:clamp(28px,3.4vw,40px);line-height:1.05;margin:0 0 4px}
 .perf .sub,.upc .sub{color:var(--mute);margin:0 0 14px}
@@ -575,14 +623,11 @@ body.night .ltw{max-height:none}
 </style>
 <section class="band upc" id="upc" hidden><div class="wrap"><h2>Sıradaki maçlar</h2><p class="sub">Maç günü sabah 09:00 civarı tahminler otomatik hazırlanır; resmî 11'ler maçtan ~1 saat önce işlenir.</p><ul class="upl" id="upl"></ul></div></section>
 <section class="band perf" id="perf" hidden><div class="wrap">
-  <h2>Başarı karnesi</h2>
-  <p class="sub" id="perfSub"></p>
-  <div class="pk" id="perfK"></div>
-  <h3 style="margin:6px 0 0;font-size:20px">Kalibrasyon</h3>
-  <p class="sub" style="margin:2px 0 0;font-size:14px">Yeşil sütun: modelin verdiği olasılık aralığında gerçekleşme oranı. Kırmızı çizgi: modelin ortalama olasılığı. İkisi örtüşüyorsa model dürüst.</p>
-  <div class="cal" id="cal"></div><div class="calx" id="calx"></div>
-  <div class="scroll" style="margin-top:14px"><table class="tbl" id="perfT"><thead><tr><th>Tarih</th><th>Maç</th><th>Sonuç</th><th>Model 1/X/2</th><th>Piyasa</th><th>Kesin skor</th></tr></thead><tbody></tbody></table></div>
+  <button class="kteaser" id="karneTeaser"><span class="ki">📊</span><span><b>Başarı karnesi ve öğrenme günlüğü</b><small id="perfSub">Model, bahis piyasasına karşı her maç sonrası puanlanır.</small></span><span class="kgo">Aç ›</span></button>
 </div></section>
+<dialog id="karneDlg" aria-labelledby="karneT"><div class="kh"><h2 id="karneT">Başarı karnesi</h2><p id="karneS"></p><form method="dialog"><button class="x" aria-label="Kapat">✕</button></form>
+  <div class="ktabs" role="tablist"><button data-k="score" aria-pressed="true">Ne kadar başarılı?</button><button data-k="learn" aria-pressed="false">Ne öğrendi?</button></div></div>
+  <div class="kb" id="karneB"></div></dialog>
 <footer class="sigf"><img src="logo.svg" alt=""><p class="by" lang="en">designed &amp; built by</p><p class="nm">Fatih Turna</p><p class="orn">◆</p><p class="yr">MatchLab © 2026</p></footer>
 <button id="toTop" aria-label="En üste dön">↑</button>
 <script>(function(){var b=document.getElementById("toTop");function u(){b.classList.toggle("on",scrollY>innerHeight*1.2)}addEventListener("scroll",u,{passive:true});b.addEventListener("click",function(){scrollTo({top:0,behavior:"smooth"})});u();})();</script>
