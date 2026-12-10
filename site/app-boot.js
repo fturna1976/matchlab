@@ -71,37 +71,35 @@
   }
   function karneScore(P) {
     const M = P && P.total && P.total.model, K = (P && P.total && P.total.market) || {};
-    if (!M || !M.n) return '<div class="kv0"><span class="bdg">Henüz veri yok</span><h3>İlk maç gecesinden sonra burada puan çıkar.</h3><p>Her maç bitince model, bahis piyasasıyla aynı ölçüyle puanlanır.</p></div>';
-    const n = M.n, sk = K.rps ? (K.rps - M.rps) / K.rps : 0; // + : model piyasadan iyi
-    const early = n < 30, badge = early ? ['', 'Henüz erken'] : sk > 0.02 ? ['up', 'Piyasanın önünde'] : sk < -0.02 ? ['dn', 'Piyasanın gerisinde'] : ['eq', 'Piyasayla başa baş'];
-    const pos = Math.max(2, Math.min(98, 50 + sk * 250)); // ±%20 → kenarlar
-    const head = sk >= 0 ? `Model bu ${n} maçta piyasadan <b>%${Math.round(100 * sk)} daha isabetli</b>.` : `Model bu ${n} maçta piyasadan <b>%${Math.round(-100 * sk)} daha az isabetli</b>.`;
-    const tile = (lab, v, sub) => `<div><small>${lab}</small><b class="num">${v}</b><small>${sub}</small></div>`;
-    const R = (P.rows || []), hn = (k) => R.filter((r) => r[k] && r[k].hit).length;
-    const o25 = R.filter((r) => r.model && r.model.o25hit).length, ht = R.filter((r) => r.model && r.model.htHit != null), htok = ht.filter((r) => r.model.htHit).length;
-    const top3 = R.filter((r) => r.model && r.model.top3).length;
-    const list = R.slice(0, 30).map((r) => {
-      const m = r.model || {}, k = r.market || {}, better = m.p != null && k.p != null ? (m.p >= k.p ? 'w' : 'l') : '';
-      return `<li><span class="${m.hit ? 'ok' : 'no'}">${m.hit ? '✓' : '✗'}</span><span>${esc(r.match)} <b class="num">${esc(r.ft)}</b>${r.ht ? ` <small>İY ${esc(r.ht)} · ${esc(dt(r.date))}</small>` : `<small>${esc(dt(r.date))}</small>`}</span><span class="pp">model <b class="${better}">${pct(m.p)}</b><small>piyasa ${pct(k.p)}</small></span></li>`;
+    if (!M || !M.n) return '<div class="kv0"><span class="bdg">Henüz veri yok</span><h3>İlk maç gecesinden sonra burada puan çıkar.</h3><p>Her maç bitince her tahmin türü için tuttu/tutmadı sayılır.</p></div>';
+    const R = P.rows || [], n = M.n, E = M.exp || {};
+    const cnt = (f) => { const a = R.filter((r) => r.model && r.model[f] != null); return [a.filter((r) => r.model[f]).length, a.length]; };
+    const types = [['hit', 'Maç sonucu (1-X-2)', 'modelin favorisi kazandı mı'], ['o25hit', '2,5 üst / alt', ''], ['bttsHit', 'Karşılıklı gol', ''], ['htHit', 'İlk yarı sonucu', ''], ['exact', 'Skor (ilk tahmin)', 'en zor hedef'], ['top3', 'Skor (ilk 3 tahmin)', '']];
+    let sa = 0, se = 0;
+    const rowsH = types.map(([f, lab, sub]) => {
+      const [h, t] = cnt(f); if (!t) return '';
+      const a = h / t, e = E[f]; if (e != null) { sa += h; se += e * t; }
+      const cls = e == null ? '' : a >= e - 0.05 ? 'w' : 'l';
+      return `<div class="hr"><div class="hl"><b>${lab}</b>${sub ? `<small>${sub}</small>` : ''}</div><div class="hv"><b class="num ${cls}">${h}/${t}</b><small class="num">%${Math.round(100 * a)}</small></div>
+        <div class="hb2"><span><i class="${cls}" style="width:${Math.round(100 * a)}%"></i>${e != null ? `<em style="left:${Math.round(100 * e)}%"></em>` : ''}</span>${e != null ? `<small>beklenen %${Math.round(100 * e)}</small>` : ''}</div></div>`;
     }).join('');
+    const early = n < 30, ratio = se ? sa / se : 1;
+    const badge = early ? ['', 'Henüz erken'] : ratio >= 1.03 ? ['up', 'Beklentinin üstünde'] : ratio <= 0.9 ? ['dn', 'Beklentinin altında'] : ['eq', 'Beklendiği gibi'];
+    const [fh] = cnt('hit'), mh = R.filter((r) => r.market && r.market.hit).length;
+    const verdict = `Model maç sonucunu <b>${n} maçın ${fh}'${fh === 1 ? 'inde' : 'sinde'}</b> tuttu; kendi olasılıklarına göre ~${(E.hit * n).toFixed(1).replace('.', ',')} tutması beklenirdi.` + (mh <= fh ? ` Aynı maçlarda piyasanın favorisi de ${mh}/${n} tuttu: ${mh / n < 0.35 ? 'sürprizli bir geceydi.' : 'piyasayla aynı seviyede.'}` : ` Piyasanın favorisi ${mh}/${n} tuttu.`);
+    const sk = K.rps ? (K.rps - M.rps) / K.rps : 0, pos = Math.max(2, Math.min(98, 50 + sk * 250));
+    const ok = (v) => (v == null ? '<i class="c0">–</i>' : v ? '<i class="c1">✓</i>' : '<i class="c2">✗</i>');
+    const list = R.slice(0, 30).map((r) => { const m = r.model || {}; return `<li><div><b>${esc(r.match)}</b> <b class="num">${esc(r.ft)}</b><small>${r.ht ? `İY ${esc(r.ht)} · ` : ''}${esc(dt(r.date))}</small></div><div class="chk"><span>1X2 ${ok(m.hit)}</span><span>Ü/A ${ok(m.o25hit)}</span><span>KG ${ok(m.bttsHit)}</span><span>İY ${ok(m.htHit)}</span><span>Skor ${m.exact ? ok(1) : m.top3 ? '<i class="c3">ilk 3</i>' : ok(0)}</span></div></li>`; }).join('');
     return `<div class="kv0"><div class="kl"><span class="bdg ${badge[0]}">${badge[1]}</span><span class="num" style="color:var(--mute);font-size:13px">${n} maç</span></div>
-      <h3>${head}</h3>
-      <div class="gauge" aria-hidden="true"><i style="left:${pos}%"></i></div><div class="gl"><span>Piyasanın gerisinde</span><span>Piyasa</span><span>Önünde</span></div>
-      <p>Ölçü: her maçta 1-X-2 olasılıklarının ne kadar isabetli olduğu (RPS). Bahis piyasası en zor rakiptir; onu uzun vadede yakalamak bile iyi sonuçtur.</p>
-      <div class="kprog"><div class="bar"><i style="width:${Math.min(100, (100 * n) / NEED)}%"></i></div><small>Güvenilir karar için ${n} / ${NEED} maç. ${early ? 'Az maçta tek bir sürpriz gece sonucu çok oynatır.' : ''}</small></div></div>
-      <div class="ktile">
-        ${tile('Favori tuttu', `${hn('model')}/${n}`, `piyasa ${hn('market')}/${n}`)}
-        ${tile('2,5 üst/alt doğru', `${o25}/${n}`, 'model %50 eşiği')}
-        ${tile('İlk yarı sonucu doğru', ht.length ? `${htok}/${ht.length}` : '–', 'İY 1-X-2')}
-        ${tile('Skor ilk 3 tahminde', `${top3}/${n}`, 'kesin skor zor bir hedef')}
-      </div>
-      <h3 class="kh3">Maç maç</h3><p style="margin:0 0 4px;font-size:12.5px;color:var(--mute)">✓/✗: modelin favorisi tuttu mu · sağda: gerçekleşen sonuca verilen olasılık (yeşil: model piyasadan iyi bildi)</p>
-      <ul class="kml">${list}</ul>
-      <details class="kexp"><summary>Dünyada başarı nasıl ölçülür?</summary>
-        <p><b>Tuttu/tutmadı tek başına yanıltır.</b> %40 olasılık verilen favori 10 maçın 6'sında kaybeder; bu modelin hatası değildir. Bu yüzden araştırmacılar ve profesyonel tahminciler olasılığın kendisini puanlar.</p>
-        <p><b>RPS (Ranked Probability Score)</b> futbolda en yaygın ölçüdür: ev sahibi galibiyetine %60 verip beraberlik çıkması, deplasman galibiyeti çıkmasından daha az cezalandırılır. Düşük olan iyidir.</p>
-        <p><b>Kıyas: bahis piyasası.</b> Kapanış oranları dünyadaki en güçlü tahmin kaynağı kabul edilir. Model piyasaya yaklaştıkça iyi, uzun vadede geçerse çok iyi demektir.</p>
-        <p><b>Örneklem:</b> bir gecelik 9 maç gürültüdür. Anlamlı karar için birkaç yüz maç gerekir; bu sezon boyunca birikecek.</p></details>`;
+      <h3>Tahminlerimiz ne kadar tuttu?</h3><p>${verdict}</p>
+      <div class="hits">${rowsH}</div>
+      <p class="hn">Çubuk: gerçekleşen oran · siyah çizgi: modelin kendi olasılıklarına göre beklenen oran. Yeşil: beklenene ulaştı, kırmızı: altında kaldı.</p>
+      <div class="kprog"><div class="bar"><i style="width:${Math.min(100, (100 * n) / NEED)}%"></i></div><small>Güvenilir karar için ${n} / ${NEED} maç. ${early ? 'Az maçta tek bir sürpriz gece oranları çok oynatır.' : ''}</small></div></div>
+      <h3 class="kh3">Maç maç: hangi tahmin tuttu?</h3><ul class="kml2">${list}</ul>
+      <details class="kexp"><summary>Piyasaya karşı (şansı ayıklayan ölçü)</summary>
+        <p><b>Neden ayrıca piyasayla kıyaslıyoruz?</b> Tutma oranı maçların ne kadar sürprizli geçtiğine bağlıdır: sürprizli bir gecede en iyi tahminci de çok kaçırır. Aynı maçlara bahis piyasasının verdiği olasılıklarla kıyaslamak, şansı ayıklar ve modelin gerçekten iyi olup olmadığını gösterir. Dünyada tahmin modelleri bu yolla puanlanır (RPS ölçüsü).</p>
+        <p style="margin-bottom:0"><b>${sk >= 0 ? `Model piyasadan %${Math.round(100 * sk)} daha isabetli` : `Model piyasadan %${Math.round(-100 * sk)} daha az isabetli`}</b> (${n} maç).</p>
+        <div class="gauge" aria-hidden="true"><i style="left:${pos}%"></i></div><div class="gl"><span>Geride</span><span>Piyasa</span><span>Önde</span></div></details>`;
   }
   function karneLearn(P) {
     const L = (P && P.learn) || {}, T = L.tuning, PI = L.pi, log = (L.log || []).slice().reverse(), M = P && P.total && P.total.model, need = L.need || 15;
