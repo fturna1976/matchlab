@@ -382,7 +382,7 @@ function score() {
   }
   const TU = rd('tuning.json', null), PIX = rd('pi.json', null);
   const out = { learn: { tuning: TU && { blend: TU.blend, goalMult: TU.goalMult, homeMult: TU.homeMult, n: TU.n, history: (TU.history || []).slice(-20) }, pi: PIX && { n: PIX.n, teams: Object.keys(PIX.teams).length, mae: PIX.n ? r4(PIX.err / PIX.n) : null }, need: C.TUNE_MIN, log: rd('log/learn.json', []).slice(-40) }, updated: NOW.toISOString(), total: { model: summ(agg.model), market: summ(agg.market), elo: summ(agg.elo) },
-    calib: bins.map((b) => (b.n ? { n: b.n, p: r4(b.p / b.n), y: r4(b.y / b.n) } : null)), rows: rows.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 300) };
+    calib: bins.map((b) => (b.n ? { n: b.n, p: r4(b.p / b.n), y: r4(b.y / b.n) } : null)), rows: rows.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 1500) };
   wr('perf.json', out);
   log('Başarı:', JSON.stringify(summ(agg.model)), 'piyasa', JSON.stringify(summ(agg.market)));
   return out;

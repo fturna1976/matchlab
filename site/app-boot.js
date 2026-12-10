@@ -69,36 +69,80 @@
     const M = P && P.total && P.total.model;
     $('perfSub').textContent = M && M.n ? `${M.n} maç puanlandı · model ile bahis piyasası karşılaştırması ve modelin neler öğrendiği` : 'İlk maç gecesinden sonra model, bahis piyasasıyla karşılaştırılarak puanlanır.';
   }
+  // Başarı: dönem seçimi (sezon / son 30 maç / son gece), tahmin türü başına tutma + beklenti, zaman grafiği, gece gece tablo
+  const KS = { per: 'season', met: 'hit' };
+  const TYPES = [['hit', 'Maç sonucu (1-X-2)', 'Maç sonucu', 'pFav'], ['o25hit', '2,5 üst / alt', '2,5 Ü/A', 'pO25'], ['bttsHit', 'Karşılıklı gol', 'KG', 'pBtts'], ['htHit', 'İlk yarı sonucu', 'İY', 'pHt'], ['exact', 'Skor (ilk tahmin)', 'Skor', 'pExact'], ['top3', 'Skor (ilk 3 tahmin)', 'Skor ilk 3', 'pTop3']];
+  function aggr(rows, f, pf) { let h = 0, t = 0, e = 0, ne = 0; for (const r of rows) { const m = r.model; if (!m || m[f] == null) continue; t++; h += m[f]; if (m[pf] != null) { e += m[pf]; ne++; } } return { h, t, e: ne ? e / ne : null }; }
+  function chartSVG(R, f, pf) {
+    const rows = R.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).filter((r) => r.model && r.model[f] != null);
+    if (!rows.length) return '';
+    const dates = [...new Set(rows.map((r) => r.date))], pts = [];
+    let ch = 0, ct = 0, ce = 0; const seen = [];
+    for (const d of dates) {
+      for (const r of rows.filter((x) => x.date === d)) { ch += r.model[f]; ct++; ce += r.model[pf] || 0; seen.push(r); }
+      const w = seen.slice(-30), wh = w.reduce((a, r) => a + r.model[f], 0) / w.length;
+      pts.push({ d, a: ch / ct, e: ce / ct, w: wh, n: ct });
+    }
+    const showW = rows.length > 30, vals = pts.flatMap((p) => [p.a, p.e].concat(showW ? [p.w] : []));
+    const lo = Math.max(0, Math.floor((Math.min(...vals) - 0.08) * 10) / 10), hi = Math.min(1, Math.ceil((Math.max(...vals) + 0.08) * 10) / 10);
+    const W = 340, H = 170, L = 30, Rr = 14, T = 10, B = 26, xs = (i) => L + (pts.length === 1 ? (W - L - Rr) / 2 : (i * (W - L - Rr)) / (pts.length - 1)), ys = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const line = (k, cls) => (pts.length > 1 ? `<polyline class="${cls}" points="${pts.map((p, i) => `${xs(i).toFixed(1)},${ys(p[k]).toFixed(1)}`).join(' ')}"/>` : '');
+    const tk = []; for (let v = lo; v <= hi + 1e-9; v += (hi - lo) / 4) tk.push(v);
+    const grid = tk.map((v) => `<line class="g" x1="${L}" x2="${W - Rr}" y1="${ys(v)}" y2="${ys(v)}"/><text class="yl" x="${L - 4}" y="${ys(v) + 3}">%${Math.round(v * 100)}</text>`).join('');
+    const step = Math.max(1, Math.ceil(pts.length / 5));
+    const xl = pts.map((p, i) => ((i % step === 0 && pts.length - 1 - i >= step * 0.6) || i === pts.length - 1 ? `<text class="xl" x="${xs(i)}" y="${H - 8}"${i === pts.length - 1 && pts.length > 1 ? ' style="text-anchor:end"' : i === 0 && pts.length > 1 ? ' style="text-anchor:start"' : ''}>${esc(dt(p.d))}</text>` : '')).join('');
+    const dots = pts.map((p, i) => `<circle class="da" cx="${xs(i)}" cy="${ys(p.a)}" r="${pts.length > 40 ? 1.5 : 3}"><title>${dt(p.d)} · ${p.n} maç · gerçekleşen %${Math.round(100 * p.a)} · beklenen %${Math.round(100 * p.e)}</title></circle>`).join('');
+    return `<svg class="kch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Zaman içinde tutma oranı">${grid}${line('e', 'le')}${showW ? line('w', 'lw') : ''}${line('a', 'la')}${dots}${xl}</svg>`;
+  }
   function karneScore(P) {
     const M = P && P.total && P.total.model, K = (P && P.total && P.total.market) || {};
     if (!M || !M.n) return '<div class="kv0"><span class="bdg">Henüz veri yok</span><h3>İlk maç gecesinden sonra burada puan çıkar.</h3><p>Her maç bitince her tahmin türü için tuttu/tutmadı sayılır.</p></div>';
-    const R = P.rows || [], n = M.n, E = M.exp || {};
-    const cnt = (f) => { const a = R.filter((r) => r.model && r.model[f] != null); return [a.filter((r) => r.model[f]).length, a.length]; };
-    const types = [['hit', 'Maç sonucu (1-X-2)', 'modelin favorisi kazandı mı'], ['o25hit', '2,5 üst / alt', ''], ['bttsHit', 'Karşılıklı gol', ''], ['htHit', 'İlk yarı sonucu', ''], ['exact', 'Skor (ilk tahmin)', 'en zor hedef'], ['top3', 'Skor (ilk 3 tahmin)', '']];
+    const ALL = P.rows || [], dates = [...new Set(ALL.map((r) => r.date))].sort().reverse();
+    const R = KS.per === 'night' ? ALL.filter((r) => r.date === dates[0]) : KS.per === 'last30' ? ALL.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 30) : ALL;
+    const n = R.length;
     let sa = 0, se = 0;
-    const rowsH = types.map(([f, lab, sub]) => {
-      const [h, t] = cnt(f); if (!t) return '';
-      const a = h / t, e = E[f]; if (e != null) { sa += h; se += e * t; }
+    const rowsH = TYPES.map(([f, lab, , pf]) => {
+      const { h, t, e } = aggr(R, f, pf); if (!t) return '';
+      const a = h / t; if (e != null) { sa += h; se += e * t; }
       const cls = e == null ? '' : a >= e - 0.05 ? 'w' : 'l';
-      return `<div class="hr"><div class="hl"><b>${lab}</b>${sub ? `<small>${sub}</small>` : ''}</div><div class="hv"><b class="num ${cls}">${h}/${t}</b><small class="num">%${Math.round(100 * a)}</small></div>
+      return `<div class="hr"><div class="hl"><b>${lab}</b></div><div class="hv"><b class="num ${cls}">${h}/${t}</b><small class="num">%${Math.round(100 * a)}</small></div>
         <div class="hb2"><span><i class="${cls}" style="width:${Math.round(100 * a)}%"></i>${e != null ? `<em style="left:${Math.round(100 * e)}%"></em>` : ''}</span>${e != null ? `<small>beklenen %${Math.round(100 * e)}</small>` : ''}</div></div>`;
     }).join('');
-    const early = n < 30, ratio = se ? sa / se : 1;
+    const early = ALL.length < 30, ratio = se ? sa / se : 1;
     const badge = early ? ['', 'Henüz erken'] : ratio >= 1.03 ? ['up', 'Beklentinin üstünde'] : ratio <= 0.9 ? ['dn', 'Beklentinin altında'] : ['eq', 'Beklendiği gibi'];
-    const [fh] = cnt('hit'), mh = R.filter((r) => r.market && r.market.hit).length;
-    const verdict = `Model maç sonucunu <b>${n} maçın ${fh}'${fh === 1 ? 'inde' : 'sinde'}</b> tuttu; kendi olasılıklarına göre ~${(E.hit * n).toFixed(1).replace('.', ',')} tutması beklenirdi.` + (mh <= fh ? ` Aynı maçlarda piyasanın favorisi de ${mh}/${n} tuttu: ${mh / n < 0.35 ? 'sürprizli bir geceydi.' : 'piyasayla aynı seviyede.'}` : ` Piyasanın favorisi ${mh}/${n} tuttu.`);
-    const sk = K.rps ? (K.rps - M.rps) / K.rps : 0, pos = Math.max(2, Math.min(98, 50 + sk * 250));
+    const fx = aggr(R, 'hit', 'pFav'), mh = R.filter((r) => r.market && r.market.hit).length;
+    const verdict = `Maç sonucu <b>${fx.h}/${n}</b> maçta tuttu; modelin kendi olasılıklarına göre ~${(fx.e * n).toFixed(1).replace('.', ',')} beklenirdi. Aynı maçlarda piyasanın favorisi ${mh}/${n} tuttu.`;
+    // trend: son 30 maç vs önceki 30 maç (seçili tür)
+    const met = TYPES.find((t) => t[0] === KS.met), srt = ALL.slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+    const r1 = aggr(srt.slice(0, 30), met[0], met[3]), r0 = aggr(srt.slice(30, 60), met[0], met[3]);
+    let trend = `<span class="tr0">Eğilim için en az 60 maç gerekir (şu an ${ALL.length}).</span>`;
+    if (r0.t >= 20 && r1.t >= 20) {
+      const d = r1.h / r1.t - r0.h / r0.t, dl = (r1.h / r1.t - r1.e) - (r0.h / r0.t - r0.e), up = dl > 0.03, dn = dl < -0.03;
+      trend = `<span class="tr ${up ? 'up' : dn ? 'dn' : ''}">${up ? '▲ İyileşiyor' : dn ? '▼ Kötüleşiyor' : '► Sabit'}</span> Son 30 maç %${Math.round(100 * r1.h / r1.t)}, önceki 30 maç %${Math.round(100 * r0.h / r0.t)} (${d >= 0 ? '+' : ''}${Math.round(100 * d)} puan; maç zorluğu hesaba katılarak).`;
+    }
+    const nights = dates.map((d) => { const rr = ALL.filter((r) => r.date === d), c = (f, pf) => { const x = aggr(rr, f, pf); return x.t ? `${x.h}/${x.t}` : '–'; }; return `<tr><td class="num">${esc(dt(d))}</td><td class="num">${rr.length}</td><td class="num">${c('hit', 'pFav')}</td><td class="num">${c('o25hit', 'pO25')}</td><td class="num">${c('bttsHit', 'pBtts')}</td><td class="num">${c('htHit', 'pHt')}</td><td class="num">${c('top3', 'pTop3')}</td></tr>`; }).join('');
     const ok = (v) => (v == null ? '<i class="c0">–</i>' : v ? '<i class="c1">✓</i>' : '<i class="c2">✗</i>');
-    const list = R.slice(0, 30).map((r) => { const m = r.model || {}; return `<li><div><b>${esc(r.match)}</b> <b class="num">${esc(r.ft)}</b><small>${r.ht ? `İY ${esc(r.ht)} · ` : ''}${esc(dt(r.date))}</small></div><div class="chk"><span>1X2 ${ok(m.hit)}</span><span>Ü/A ${ok(m.o25hit)}</span><span>KG ${ok(m.bttsHit)}</span><span>İY ${ok(m.htHit)}</span><span>Skor ${m.exact ? ok(1) : m.top3 ? '<i class="c3">ilk 3</i>' : ok(0)}</span></div></li>`; }).join('');
-    return `<div class="kv0"><div class="kl"><span class="bdg ${badge[0]}">${badge[1]}</span><span class="num" style="color:var(--mute);font-size:13px">${n} maç</span></div>
+    const list = R.slice(0, 40).map((r) => { const m = r.model || {}; return `<li><div><b>${esc(r.match)}</b> <b class="num">${esc(r.ft)}</b><small>${r.ht ? `İY ${esc(r.ht)} · ` : ''}${esc(dt(r.date))}</small></div><div class="chk"><span>1X2 ${ok(m.hit)}</span><span>Ü/A ${ok(m.o25hit)}</span><span>KG ${ok(m.bttsHit)}</span><span>İY ${ok(m.htHit)}</span><span>Skor ${m.exact ? ok(1) : m.top3 ? '<i class="c3">ilk 3</i>' : ok(0)}</span></div></li>`; }).join('');
+    const sk = K.rps ? (K.rps - M.rps) / K.rps : 0, pos = Math.max(2, Math.min(98, 50 + sk * 250));
+    const chip = (grp, k, lab, cur) => `<button class="kc" data-${grp}="${k}" aria-pressed="${k === cur}">${lab}</button>`;
+    return `${P.demo ? '<div class="kdemo">Önizleme: grafik ve tablolar <b>örnek verilerle</b> dolduruldu (gerçekte henüz 1 maç gecesi var).</div>' : ''}
+      <div class="kchips">${chip('per', 'season', 'Sezon (kümülatif)', KS.per)}${chip('per', 'last30', 'Son 30 maç', KS.per)}${chip('per', 'night', 'Son gece', KS.per)}</div>
+      <div class="kv0"><div class="kl"><span class="bdg ${badge[0]}">${badge[1]}</span><span class="num" style="color:var(--mute);font-size:13px">${n} maç${KS.per === 'night' ? ' · ' + esc(dt(dates[0])) : ''}</span></div>
       <h3>Tahminlerimiz ne kadar tuttu?</h3><p>${verdict}</p>
       <div class="hits">${rowsH}</div>
-      <p class="hn">Çubuk: gerçekleşen oran · siyah çizgi: modelin kendi olasılıklarına göre beklenen oran. Yeşil: beklenene ulaştı, kırmızı: altında kaldı.</p>
-      <div class="kprog"><div class="bar"><i style="width:${Math.min(100, (100 * n) / NEED)}%"></i></div><small>Güvenilir karar için ${n} / ${NEED} maç. ${early ? 'Az maçta tek bir sürpriz gece oranları çok oynatır.' : ''}</small></div></div>
-      <h3 class="kh3">Maç maç: hangi tahmin tuttu?</h3><ul class="kml2">${list}</ul>
+      <p class="hn">Çubuk: gerçekleşen oran · siyah çizgi: modelin kendi olasılıklarına göre beklenen. Yeşil: beklenene ulaştı, kırmızı: altında.</p>
+      ${early ? `<div class="kprog"><div class="bar"><i style="width:${Math.min(100, (100 * ALL.length) / NEED)}%"></i></div><small>Güvenilir karar için ${ALL.length} / ${NEED} maç.</small></div>` : ''}</div>
+      <h3 class="kh3">Zaman içinde</h3>
+      <div class="kchips sm">${TYPES.filter((t) => t[0] !== 'exact').map((t) => chip('met', t[0], t[2], KS.met)).join('')}</div>
+      <div class="kv0 kcw">${chartSVG(ALL, met[0], met[3])}
+        <div class="kleg"><span class="la">━ Gerçekleşen (sezon toplamı)</span><span class="le">┅ Beklenen</span>${ALL.length > 30 ? '<span class="lw">━ Son 30 maç (kayan)</span>' : ''}</div>
+        <p class="ktr">${trend}</p></div>
+      <h3 class="kh3">Gece gece</h3>
+      <div class="scroll"><table class="tbl knt"><thead><tr><th>Tarih</th><th>Maç</th><th>1X2</th><th>Ü/A</th><th>KG</th><th>İY</th><th>Skor ilk 3</th></tr></thead><tbody>${nights}</tbody></table></div>
+      <details class="kexp"><summary>Maç maç: hangi tahmin tuttu? (${Math.min(40, R.length)})</summary><ul class="kml2">${list}</ul></details>
       <details class="kexp"><summary>Piyasaya karşı (şansı ayıklayan ölçü)</summary>
-        <p><b>Neden ayrıca piyasayla kıyaslıyoruz?</b> Tutma oranı maçların ne kadar sürprizli geçtiğine bağlıdır: sürprizli bir gecede en iyi tahminci de çok kaçırır. Aynı maçlara bahis piyasasının verdiği olasılıklarla kıyaslamak, şansı ayıklar ve modelin gerçekten iyi olup olmadığını gösterir. Dünyada tahmin modelleri bu yolla puanlanır (RPS ölçüsü).</p>
-        <p style="margin-bottom:0"><b>${sk >= 0 ? `Model piyasadan %${Math.round(100 * sk)} daha isabetli` : `Model piyasadan %${Math.round(-100 * sk)} daha az isabetli`}</b> (${n} maç).</p>
+        <p><b>Neden ayrıca piyasayla kıyaslıyoruz?</b> Tutma oranı maçların ne kadar sürprizli geçtiğine bağlıdır: sürprizli bir gecede en iyi tahminci de çok kaçırır. Aynı maçlara bahis piyasasının verdiği olasılıklarla kıyaslamak şansı ayıklar. Dünyada tahmin modelleri bu yolla puanlanır (RPS ölçüsü).</p>
+        <p style="margin-bottom:0"><b>${sk >= 0 ? `Model piyasadan %${Math.round(100 * sk)} daha isabetli` : `Model piyasadan %${Math.round(-100 * sk)} daha az isabetli`}</b> (sezon, ${M.n} maç).</p>
         <div class="gauge" aria-hidden="true"><i style="left:${pos}%"></i></div><div class="gl"><span>Geride</span><span>Piyasa</span><span>Önde</span></div></details>`;
   }
   function karneLearn(P) {
@@ -136,6 +180,7 @@
     $('karneTeaser').addEventListener('click', () => karne('score'));
     $('karneDlg').querySelector('.ktabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) karne(b.dataset.k); });
     $('karneDlg').addEventListener('click', (e) => { if (e.target === $('karneDlg')) $('karneDlg').close(); });
+    $('karneB').addEventListener('click', (e) => { const b = e.target.closest('.kc'); if (!b) return; if (b.dataset.per) KS.per = b.dataset.per; if (b.dataset.met) KS.met = b.dataset.met; const y = $('karneDlg').scrollTop; karne('score'); $('karneDlg').scrollTop = y; });
   }
 
   function upcoming(list) {
