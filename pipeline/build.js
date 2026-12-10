@@ -75,13 +75,35 @@ function importance(table, matches, N) {
   return out;
 }
 
+
+// ---------- motivasyon katmanı ----------
+// stake = (kazanırsa − kaybederse) gruptan çıkma değeri; değer = 0,6·ilk 8 + 0,4·ilk 24 olasılığı.
+// need = (kazanırsa − berabere) değeri: beraberlik yetmiyorsa son dakikalarda daha sert baskı (urg).
+function motivation(day) {
+  const TU = rd('tuning.json', {}) || {}, k = TU.motK != null ? TU.motK : C.MOT_K0;
+  const val = (o) => (o ? 0.6 * o.p8 + 0.4 * o.p24 : null);
+  for (const m of day.matches) {
+    const I = (day.importance || {})[m.league] || {}, ih = I[m.home.code], ia = I[m.away.code];
+    if (!ih || !ia || !ih.W || !ih.L || !ia.W || !ia.L) continue;
+    const st = (o) => Math.max(0, val(o.W) - val(o.L)), nd = (o) => Math.max(0, val(o.W) - (o.D ? val(o.D) : val(o.L)));
+    const sh = st(ih), sa = st(ia), adj = Math.max(-C.MOT_CAP, Math.min(C.MOT_CAP, k * (sh - sa)));
+    const uh = r4(1 + Math.min(1, 2 * nd(ih))), ua = r4(1 + Math.min(1, 2 * nd(ia)));
+    m.motiv = { stake: [r4(sh), r4(sa)], need: [r4(nd(ih)), r4(nd(ia))], adj: r4(adj), k: r4(k), urg: [uh, ua] };
+    m.home.urg = uh; m.away.urg = ua;
+    if (Math.abs(adj) < 0.004 && uh < 1.05 && ua < 1.05) continue;
+    m.lamParts.mot = [r4(1 + adj), r4(1 - adj)];
+    m.home.lam = r4(m.home.lam * (1 + adj)); m.away.lam = r4(m.away.lam * (1 - adj));
+    day.results[m.id] = runSims(m, 1000 + (m.fid % 1000));
+    log(`Motivasyon ${m.home.name}–${m.away.name}: stake ${m.motiv.stake.join('/')} → λ ${adj >= 0 ? '+' : ''}${(100 * adj).toFixed(1)}% / ${adj >= 0 ? '−' : '+'}${Math.abs(100 * adj).toFixed(1)}% · baskı ${uh}/${ua}`);
+  }
+}
 // ---------- tahmin kaydı ----------
 function logPrediction(m, res, version) {
   const L = rd('log/predictions.json', []);
   const rec = { fid: m.fid, date: m.date, league: m.league, home: m.home.name, away: m.away.name, version, t: NOW.toISOString(),
     model: { w: res.w, hw: res.hw, o25: res.o25, btts: res.btts, ft: res.ft.slice(0, 5), ht21: res.ht21, ht12: res.ht12 },
     market: m.market ? { w: m.market.w.map(r4), o25: m.market.o25 && r4(m.market.o25), ou: m.market.ou } : null,
-    elo: m.eloP ? { w: m.eloP.map(r4) } : null, lam: { final: [m.home.lam, m.away.lam].map(r4), base: m.lamParts.base, market: m.lamParts.market, elo: m.lamParts.elo, form: m.lamParts.form, pi: m.lamParts.pi } };
+    elo: m.eloP ? { w: m.eloP.map(r4) } : null, mot: m.motiv || null, lam: { final: [m.home.lam, m.away.lam].map(r4), base: m.lamParts.base, market: m.lamParts.market, elo: m.lamParts.elo, form: m.lamParts.form, pi: m.lamParts.pi } };
   wr('log/predictions.json', L.filter((x) => !(x.fid === m.fid && x.version === version)).concat([rec]));
 }
 
@@ -245,15 +267,15 @@ async function morning(date, prev) {
     log(`${f.time} ${m.home.name} – ${m.away.name} | λ ${m.home.lam}-${m.away.lam} | piyasa ${m.lamParts.market} | Elo ${m.lamParts.elo} | kadro ${m.lineup}`);
     m.home.anchorXI = m.home.xi.map((p) => ({ ...p })); m.away.anchorXI = m.away.xi.map((p) => ({ ...p }));
     day.matches.push(m);
-    const res = runSims(m, 1000 + (m.fid % 1000));
-    day.results[m.id] = res;
-    logPrediction(m, res, 'sabah');
+    day.results[m.id] = runSims(m, 1000 + (m.fid % 1000));
     state.fixtures[m.fid] = { ts: f.ts, lineup: false, scored: false, league: f.league, date: f.date };
   }
   for (const L of C.LEAGUES) {
     const ms = day.matches.filter((m) => m.league === L.code);
     if (ms.length && day.tables[L.code] && day.tables[L.code].length) day.importance[L.code] = importance(day.tables[L.code], ms, C.N_NIGHT);
   }
+  motivation(day);
+  for (const m of day.matches) logPrediction(m, day.results[m.id], 'sabah');
   state.ctx = { stats: ctx.stats, scorers: ctx.scorers, inj: ctx.inj, avgGoals: ctx.avgGoals, tab: ctx.tab };
   finish(day, state);
 }
@@ -280,6 +302,7 @@ async function lineupsRun(date, state) {
     m.home.lam = old.home.lam; m.away.lam = old.away.lam; m.market = old.market; m.eloP = old.eloP; m.lamParts = old.lamParts; m.note = old.note;
     m.home.anchorXI = old.home.anchorXI || old.home.xi; m.away.anchorXI = old.away.anchorXI || old.away.xi;
     m.home.out = old.home.out; m.away.out = old.away.out;
+    m.motiv = old.motiv; m.home.urg = old.home.urg; m.away.urg = old.away.urg;
     const res = runSims(m, 2000 + (m.fid % 1000));
     const prev = day.results[m.id];
     if (prev) {
@@ -342,7 +365,7 @@ function resultLearn(fresh, P, T0, T1) {
   const e = { kind: 'sonuc', date: rows[0].date, n: rows.length, model: { rps: avg('model', 'rps'), hit: rows.filter((r) => r.model.hit).length }, market: { rps: avg('market', 'rps'), hit: rows.filter((r) => r.market && r.market.hit).length },
     surprise: { match: sur.match, ft: sur.ft, p: r4(sur.model.p) }, cum: { n: P.total.model.n, model: P.total.model.rps, market: P.total.market.rps } };
   if (!T1 || !T1.blend) e.tune = { wait: P.total.model.n, need: C.TUNE_MIN };
-  else e.tune = { from: T0 && T0.blend ? { blend: T0.blend, goalMult: T0.goalMult, homeMult: T0.homeMult } : { blend: C.DEFAULT_BLEND, goalMult: 1, homeMult: 1 }, to: { blend: T1.blend, goalMult: T1.goalMult, homeMult: T1.homeMult }, n: T1.n };
+  else e.tune = { from: T0 && T0.blend ? { blend: T0.blend, goalMult: T0.goalMult, homeMult: T0.homeMult, motK: T0.motK != null ? T0.motK : C.MOT_K0 } : { blend: C.DEFAULT_BLEND, goalMult: 1, homeMult: 1, motK: C.MOT_K0 }, to: { blend: T1.blend, goalMult: T1.goalMult, homeMult: T1.homeMult, motK: T1.motK }, n: T1.n };
   learnPush(e);
 }
 
@@ -381,7 +404,7 @@ function score() {
     p.model.w.forEach((x, i) => { const b = bins[Math.min(9, Math.floor(x * 10))]; b.n++; b.p += x; b.y += i === o ? 1 : 0; });
   }
   const TU = rd('tuning.json', null), PIX = rd('pi.json', null);
-  const out = { learn: { tuning: TU && { blend: TU.blend, goalMult: TU.goalMult, homeMult: TU.homeMult, n: TU.n, history: (TU.history || []).slice(-20) }, pi: PIX && { n: PIX.n, teams: Object.keys(PIX.teams).length, mae: PIX.n ? r4(PIX.err / PIX.n) : null }, need: C.TUNE_MIN, log: rd('log/learn.json', []).slice(-40) }, updated: NOW.toISOString(), total: { model: summ(agg.model), market: summ(agg.market), elo: summ(agg.elo) },
+  const out = { learn: { motK: TU && TU.motK != null ? TU.motK : C.MOT_K0, tuning: TU && { blend: TU.blend, goalMult: TU.goalMult, homeMult: TU.homeMult, motK: TU.motK, n: TU.n, history: (TU.history || []).slice(-20) }, pi: PIX && { n: PIX.n, teams: Object.keys(PIX.teams).length, mae: PIX.n ? r4(PIX.err / PIX.n) : null }, need: C.TUNE_MIN, log: rd('log/learn.json', []).slice(-40) }, updated: NOW.toISOString(), total: { model: summ(agg.model), market: summ(agg.market), elo: summ(agg.elo) },
     calib: bins.map((b) => (b.n ? { n: b.n, p: r4(b.p / b.n), y: r4(b.y / b.n) } : null)), rows: rows.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 1500) };
   wr('perf.json', out);
   log('Başarı:', JSON.stringify(summ(agg.model)), 'piyasa', JSON.stringify(summ(agg.market)));
@@ -418,8 +441,17 @@ function tune() {
   let ah = 0, aa = 0, eh = 0, ea = 0;
   for (const { p, r } of data) { const b = p.lam.base || p.lam.final; ah += r.ft[0]; aa += r.ft[1]; eh += b[0]; ea += b[1]; }
   const q = 20, rH = (ah + q * 1.55) / (eh + q * 1.55), rA = (aa + q * 1.3) / (ea + q * 1.3), cl = (x) => r4(Math.max(0.9, Math.min(1.12, x)));
-  const out = { blend: sh, goalMult: cl(Math.sqrt(rH * rA)), homeMult: cl(rH / rA), n, rps: r4(best.sc), rpsDefault: r4(score(D)), updated: NOW.toISOString(), history: (T.history || []).slice(-60) };
-  out.history.push({ t: NOW.toISOString().slice(0, 10), n, blend: sh, goalMult: out.goalMult, homeMult: out.homeMult, rps: out.rps });
+  // motivasyon katsayısı: önem farkı olan maçlarda hangi k sonuçları en iyi açıklıyor? (önsel C.MOT_K0'a büzülür)
+  let motK = T.motK != null ? T.motK : C.MOT_K0, motN = 0;
+  const md = data.filter(({ p }) => p.mot && p.lam.final && Math.abs(p.mot.stake[0] - p.mot.stake[1]) > 0.02);
+  if (md.length >= 8) {
+    const sc = (kk) => md.reduce((a, { p, r }) => { const d = p.mot.stake[0] - p.mot.stake[1], adj0 = p.mot.adj || 0, adj = Math.max(-C.MOT_CAP, Math.min(C.MOT_CAP, kk * d));
+      const l0 = [p.lam.final[0] / (1 + adj0), p.lam.final[1] / (1 - adj0)]; return a + M.rps(M.dc(l0[0] * (1 + adj), l0[1] * (1 - adj)).w, outc(r)); }, 0);
+    let bk = 0, bs = Infinity; for (let kk = 0; kk <= 0.2001; kk += 0.02) { const v = sc(kk); if (v < bs) { bs = v; bk = kk; } }
+    motN = md.length; motK = r4((motN * bk + 30 * C.MOT_K0) / (motN + 30));
+  }
+  const out = { blend: sh, goalMult: cl(Math.sqrt(rH * rA)), homeMult: cl(rH / rA), motK, motN, n, rps: r4(best.sc), rpsDefault: r4(score(D)), updated: NOW.toISOString(), history: (T.history || []).slice(-60) };
+  out.history.push({ t: NOW.toISOString().slice(0, 10), n, blend: sh, goalMult: out.goalMult, homeMult: out.homeMult, motK, rps: out.rps });
   wr('tuning.json', out);
   log('Öğrenme güncellendi:', JSON.stringify({ blend: sh, goalMult: out.goalMult, homeMult: out.homeMult, n }));
 }
@@ -446,6 +478,7 @@ function finish(day, state) {
     if (mode === 'morning' || (mode === 'auto' && (state.morning !== date || piOld))) { if (state.fixtures) { await resultsRun(state); wr('state.json', state); } await morning(date, state); }
     else if (mode === 'lineups') await lineupsRun(date, state);
     else if (mode === 'results') await resultsRun(state);
+    else if (mode === 'mottest') { const d = rd(`days/${date}.json`, null); const before = Object.fromEntries(d.matches.map((m) => [m.id, d.results[m.id].w])); motivation(d); for (const m of d.matches) log(m.home.name, '-', m.away.name, JSON.stringify(m.motiv), (before[m.id] || []).join('/'), '→', d.results[m.id].w.join('/')); if (process.env.MOT_WRITE) wr(`days/${date}.json`, d); }
     else if (mode === 'score') { tune(); let P = score(); if (P && !rd('log/learn.json', []).length && P.rows.length) { const d0 = P.rows[0].date; resultLearn(P.rows.filter((r) => r.date === d0).map((r) => r.fid), P, null, rd('tuning.json', null)); P = score(); } }
     else { // auto: önce sonuçlar, sonra kadrolar
       await resultsRun(state);

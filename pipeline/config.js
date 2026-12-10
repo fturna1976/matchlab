@@ -1,6 +1,9 @@
 // MatchLab ayarları
 const now = new Date();
-module.exports = {
+// Motivasyon katmanı: gruptan çıkma şansının bu maça bağlılığı (stake) → küçük gol beklentisi farkı + geride kalınca daha sert baskı.
+// Katsayı küçük başlar; tune() sonuçlara göre ayarlar (önsel değere büzülerek).
+const MOT_K0 = 0.08, MOT_CAP = 0.06;
+module.exports = { MOT_K0, MOT_CAP,
   LEAGUES: [
     { id: 2, code: 'UCL', slug: 'uefa.champions', name: 'Şampiyonlar Ligi', short: 'ŞL' },
     { id: 3, code: 'UEL', slug: 'uefa.europa', name: 'Avrupa Ligi', short: 'AL' },

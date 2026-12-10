@@ -165,7 +165,9 @@
           let mult = prof;
           const diff = t.g - o.g;
           let qual = 1;
-          if (diff < 0) mult *= 1 + gs * (0.07 * Math.min(-diff, 2) + (mm > 70 ? 0.08 : 0));
+          const urg = t.tm.urg || 1; // motivasyon: kazanmak zorunda olan takım geride/beraberlikte son dakikalarda daha sert basar
+          if (diff < 0) mult *= 1 + gs * urg * (0.07 * Math.min(-diff, 2) + (mm > 70 ? 0.08 : 0));
+          else if (diff === 0 && urg > 1 && mm > 65) mult *= 1 + gs * (urg - 1) * 0.12;
           else if (diff > 0) { mult *= 1 - gs * (mm > 60 ? 0.12 : 0.06); qual = 1 + gs * 0.12; } // kontra: daha net pozisyon
           const pShot = t.tm.K * lam / (XGPS * 93) * mult;
           if (r() < pShot) {

@@ -140,6 +140,7 @@ button{font:inherit;cursor:pointer}
 .pred .kv b{display:block;font:700 18px/1.1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
 .pred .kv small{font-size:11.5px;color:var(--mute);display:block}
 @media(max-width:360px){.pred .kv small{font-size:10px}.pred .kv b{font-size:16px}}
+.pred .mot{font-size:13px;margin:8px 0 0;padding:6px 10px;border-radius:10px;background:rgba(255,106,0,.1);color:var(--ink);line-height:1.35}
 .pred .fav{font-size:13px;margin:8px 0 0;padding:6px 10px;border-radius:10px;background:var(--bg);color:var(--ink);line-height:1.35}
 .pred .fav b{color:var(--turf)}
 .pred .hint{font-size:12.5px;color:var(--mute);margin:8px 0 0;line-height:1.35}
@@ -599,12 +600,16 @@ body.night .ltw{max-height:none}
 .kch .g{stroke:var(--line);stroke-width:1}
 .kch .yl{font:10px Barlow,system-ui,sans-serif;fill:var(--mute);text-anchor:end}
 .kch .xl{font:10px Barlow,system-ui,sans-serif;fill:var(--mute);text-anchor:middle}
-.kch .la{fill:none;stroke:#1f9d55;stroke-width:2.5;stroke-linejoin:round}
-.kch .le{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4;opacity:.7}
-.kch .lw{fill:none;stroke:#3b82f6;stroke-width:1.8;opacity:.85}
-.kch .da{fill:#1f9d55}
-.kleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin:4px 6px 0}
-.kleg .la{color:#1f9d55}.kleg .lw{color:#3b82f6}
+.kch .la{fill:none;stroke:#0a8f3c;stroke-width:3.2;stroke-linejoin:round;stroke-linecap:round}
+.kch .le{fill:none;stroke:#111827;stroke-width:1.8;stroke-dasharray:6 5}
+.kch .lw{fill:none;stroke:#ff6a00;stroke-width:2.2;stroke-linejoin:round}
+.kch .da{fill:#0a8f3c;stroke:#fff;stroke-width:1}
+@media(prefers-color-scheme:dark){.kch .le{stroke:#f3f4f6}.kch .la{stroke:#22c55e}.kch .da{fill:#22c55e;stroke:#0c1410}}
+.kleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink);margin:6px 6px 0}
+.kleg span{display:inline-flex;align-items:center;gap:6px}
+.kleg span::before{content:"";display:inline-block;width:22px;height:0;border-top:3px solid #0a8f3c}
+.kleg span.le::before{border-top:2px dashed #111827}.kleg span.lw::before{border-top:3px solid #ff6a00}
+@media(prefers-color-scheme:dark){.kleg span.le::before{border-top-color:#f3f4f6}.kleg span.la::before{border-top-color:#22c55e}}
 .ktr{margin:8px 6px 0!important;font-size:13.5px!important;color:var(--ink)!important}
 .ktr .tr{font-weight:800;margin-right:4px}.ktr .tr.up{color:#1f9d55}.ktr .tr.dn{color:var(--goal)}.ktr .tr0{color:var(--mute)}
 .knt th,.knt td{text-align:center;padding:6px 4px;font-size:13px}.knt td:first-child,.knt th:first-child{text-align:left}
@@ -891,6 +896,13 @@ function showResults(R) {
   <div class="card"><h3>Gollerin dakikası</h3>${bars(d.timing.map((v, i) => [mins[i], v]), d.timing.indexOf(Math.max(...d.timing)))}</div>`;
 }
 
+function motLine(m) {
+  const M = m.motiv; if (!M) return '';
+  const [sh, sa] = M.stake, big = Math.max(sh, sa); if (big < 0.15) return '';
+  const who = sh >= sa ? m.home.name : m.away.name, other = sh >= sa ? m.away.name : m.home.name, lo = Math.min(sh, sa);
+  const eff = Math.abs(M.adj) >= 0.005 ? ` Model ${esc(who)} için gol beklentisini <b>%${(100 * Math.abs(M.adj)).toFixed(1).replace('.', ',')}</b> artırdı.` : '';
+  return `<p class="mot">🔥 <b>Maçın önemi:</b> ${esc(who)} için gruptan çıkma şansı bu maçın sonucuna göre <b>%${Math.round(100 * big)}</b> değişiyor${lo < 0.08 ? `; ${esc(other)} için neredeyse hiç fark etmiyor` : `, ${esc(other)} için %${Math.round(100 * lo)}`}.${eff}</p>`;
+}
 function favLine(m, r) {
   const fi = r.w.indexOf(Math.max(...r.w)); if (fi === 1) return '';
   const win = (s) => { const [a, b] = s.split('-').map(Number); return fi === 0 ? a > b : b > a; };
@@ -905,7 +917,7 @@ function predCard() {
   $('pred').innerHTML = `<div class="ph"><b>Modelin tahmini</b><span>50.000 simülasyon${m.lineup === 'resmi' ? ' · resmî 11' : ''}</span></div>
     <div class="w3">${w.map(([k, v]) => `<div class="${v === mx ? 'top' : ''}"><b class="num">${p0(v)}</b><small>${esc(k)}</small></div>`).join('')}</div>
     <div class="kv"><div><b class="num">${esc(r.ht[0][0])}</b><small>İY skoru</small></div><div><b class="num">${esc(r.ft.slice(0, 2).map((x) => x[0]).join(' · '))}</b><small>maç skoru</small></div><div><b class="num">${p0(r.o25)}</b><small>2,5 üst</small></div><div><b class="num">${p0(r.btts)}</b><small>karşılıklı gol</small></div></div>
-    ${favLine(m, r)}<p class="hint">Asıl tahmin bu kart. Aşağıdaki <b>Maçı izle</b>, bu olasılıklardan rastgele tek bir maç oynatır; her izleme farklı biter.</p>`;
+    ${favLine(m, r)}${motLine(m)}<p class="hint">Asıl tahmin bu kart. Aşağıdaki <b>Maçı izle</b>, bu olasılıklardan rastgele tek bir maç oynatır; her izleme farklı biter.</p>`;
 }
 function allTable() {
   const day = MS[cur].day, hasRes = MS.some((m) => m.day === day && m.result), p0 = (x) => Math.round(100 * x);

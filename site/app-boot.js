@@ -90,8 +90,8 @@
     const tk = []; for (let v = lo; v <= hi + 1e-9; v += (hi - lo) / 4) tk.push(v);
     const grid = tk.map((v) => `<line class="g" x1="${L}" x2="${W - Rr}" y1="${ys(v)}" y2="${ys(v)}"/><text class="yl" x="${L - 4}" y="${ys(v) + 3}">%${Math.round(v * 100)}</text>`).join('');
     const step = Math.max(1, Math.ceil(pts.length / 5));
-    const xl = pts.map((p, i) => ((i % step === 0 && pts.length - 1 - i >= step * 0.6) || i === pts.length - 1 ? `<text class="xl" x="${xs(i)}" y="${H - 8}"${i === pts.length - 1 && pts.length > 1 ? ' style="text-anchor:end"' : i === 0 && pts.length > 1 ? ' style="text-anchor:start"' : ''}>${esc(dt(p.d))}</text>` : '')).join('');
-    const dots = pts.map((p, i) => `<circle class="da" cx="${xs(i)}" cy="${ys(p.a)}" r="${pts.length > 40 ? 1.5 : 3}"><title>${dt(p.d)} · ${p.n} maç · gerçekleşen %${Math.round(100 * p.a)} · beklenen %${Math.round(100 * p.e)}</title></circle>`).join('');
+    const xl = pts.map((p, i) => ((i % step === 0 && pts.length - 1 - i >= step * 0.8) || i === pts.length - 1 ? `<text class="xl" x="${xs(i)}" y="${H - 8}"${i === pts.length - 1 && pts.length > 1 ? ' style="text-anchor:end"' : i === 0 && pts.length > 1 ? ' style="text-anchor:start"' : ''}>${esc(dt(p.d))}</text>` : '')).join('');
+    const dots = pts.map((p, i) => `<circle class="da" cx="${xs(i)}" cy="${ys(p.a)}" r="${pts.length > 12 ? 1.8 : 3}"><title>${dt(p.d)} · ${p.n} maç · gerçekleşen %${Math.round(100 * p.a)} · beklenen %${Math.round(100 * p.e)}</title></circle>`).join('');
     return `<svg class="kch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Zaman içinde tutma oranı">${grid}${line('e', 'le')}${showW ? line('w', 'lw') : ''}${line('a', 'la')}${dots}${xl}</svg>`;
   }
   function karneScore(P) {
@@ -135,7 +135,7 @@
       <h3 class="kh3">Zaman içinde</h3>
       <div class="kchips sm">${TYPES.filter((t) => t[0] !== 'exact').map((t) => chip('met', t[0], t[2], KS.met)).join('')}</div>
       <div class="kv0 kcw">${chartSVG(ALL, met[0], met[3])}
-        <div class="kleg"><span class="la">━ Gerçekleşen (sezon toplamı)</span><span class="le">┅ Beklenen</span>${ALL.length > 30 ? '<span class="lw">━ Son 30 maç (kayan)</span>' : ''}</div>
+        <div class="kleg"><span class="la">Gerçekleşen (sezon toplamı)</span><span class="le">Beklenen</span>${ALL.length > 30 ? '<span class="lw">Son 30 maç (kayan)</span>' : ''}</div>
         <p class="ktr">${trend}</p></div>
       <h3 class="kh3">Gece gece</h3>
       <div class="scroll"><table class="tbl knt"><thead><tr><th>Tarih</th><th>Maç</th><th>1X2</th><th>Ü/A</th><th>KG</th><th>İY</th><th>Skor ilk 3</th></tr></thead><tbody>${nights}</tbody></table></div>
@@ -220,6 +220,7 @@
     const HOW = `<div class="kp"><div><b>50.000</b><small>simülasyon / maç</small></div><div><b>4</b><small>bağımsız veri kaynağı</small></div><div><b>Her gece</b><small>kendi kendine öğrenir</small></div></div>
       <h3><span>1</span>Veri, otomatik</h3><p>Her sabah fikstür, bahis oranları, kadrolar, oyuncu istatistikleri ve puan durumu çekilir. Resmî 11'ler maçtan ~1 saat önce, sonuçlar maç bitince işlenir. Elle hiçbir şey girilmez.</p>
       <h3><span>2</span>Dört görüşün harmanı</h3><p>Bahis piyasası (marjı temizlenmiş), sezon formu, kendi öğrenen <b>takım gücü</b> (2.000+ lig ve Avrupa maçından) ve Elo ayrı ayrı beklenen gol hesaplar; hepsi tek tahminde birleşir.</p>
+      <h3><span>+</span>Maçın önemi (motivasyon)</h3><p>Gecenin bütün maçları birlikte simüle edilir; her takımın gruptan çıkma şansının bu maça ne kadar bağlı olduğu ölçülür. Kazanmak zorunda olan takımın gol beklentisi biraz artar (en fazla %6), geride kalınca son dakikalarda daha sert basar; oynayacak bir şeyi kalmayan takımınki biraz düşer. Bu etkinin gücünü de model sonuçlardan kendisi öğrenir.</p>
       <h3><span>3</span>Dakika dakika maç</h3><p>Her maç 50.000 kez oynatılır: oyuncu gücü, şut ve xG, kaleci, skor durumu, kart, penaltı, değişiklik, yorgunluk. Olasılıklar bu 50.000 maçın sayımıdır.</p>
       <h3><span>4</span>Kendi kendine öğrenme</h3><p>Her maçtan sonra <b>takım güçleri</b> düzeltilir, <b>kaynak ağırlıkları</b> geçmiş isabete göre ayarlanır, <b>gol düzeyi ve iç saha avantajı</b> kalibre edilir. Değişiklikler kademeli yapılır.</p>
       <h3><span>5</span>Dürüst karne</h3><p>Her tahmin maçtan önce kilitlenir ve sonuçla puanlanır; ölçüt bahis piyasasıdır.</p>
