@@ -361,13 +361,18 @@ function score() {
       const w = p[k] && p[k].w; if (!w) continue;
       const fav = w.indexOf(Math.max(...w));
       const s = { rps: M.rps(w, o), ll: M.logloss(w, o), br: M.brier(w, o), hit: fav === o ? 1 : 0, p: w[o] };
-      if (k === 'model') { s.exact = p.model.ft[0] && p.model.ft[0][0] === sc ? 1 : 0; s.top3 = p.model.ft.slice(0, 3).some((x) => x[0] === sc) ? 1 : 0; s.o25 = (p.model.o25 - (tg > 2.5 ? 1 : 0)) ** 2; s.o25hit = (p.model.o25 > 0.5) === (tg > 2.5) ? 1 : 0; s.htHit = r.ht && p.model.hw ? (p.model.hw.indexOf(Math.max(...p.model.hw)) === (r.ht[0] > r.ht[1] ? 0 : r.ht[0] === r.ht[1] ? 1 : 2) ? 1 : 0) : null; }
+      if (k === 'model') { // her tahmin türü için: tuttu mu + modelin kendi beklentisi (verdiği olasılık)
+        const bt = r.ft[0] > 0 && r.ft[1] > 0, ft = p.model.ft || [];
+        Object.assign(s, { pFav: Math.max(...w), pExact: ft[0] ? ft[0][1] : null, pTop3: ft.slice(0, 3).reduce((a, x) => a + x[1], 0), pO25: Math.max(p.model.o25, 1 - p.model.o25),
+          bttsHit: p.model.btts != null ? ((p.model.btts > 0.5) === bt ? 1 : 0) : null, pBtts: p.model.btts != null ? Math.max(p.model.btts, 1 - p.model.btts) : null, pHt: p.model.hw ? Math.max(...p.model.hw) : null });
+        s.exact = p.model.ft[0] && p.model.ft[0][0] === sc ? 1 : 0; s.top3 = p.model.ft.slice(0, 3).some((x) => x[0] === sc) ? 1 : 0; s.o25 = (p.model.o25 - (tg > 2.5 ? 1 : 0)) ** 2; s.o25hit = (p.model.o25 > 0.5) === (tg > 2.5) ? 1 : 0; s.htHit = r.ht && p.model.hw ? (p.model.hw.indexOf(Math.max(...p.model.hw)) === (r.ht[0] > r.ht[1] ? 0 : r.ht[0] === r.ht[1] ? 1 : 2) ? 1 : 0) : null; }
       row[k] = s; agg[k].push(s);
     }
     rows.push(row);
   }
   const mean = (a, k) => { const v = a.map((x) => x[k]).filter((x) => x != null); return v.length ? r4(v.reduce((s, x) => s + x, 0) / v.length) : null; };
-  const summ = (a) => ({ n: a.length, rps: mean(a, 'rps'), ll: mean(a, 'll'), br: mean(a, 'br'), hit: mean(a, 'hit'), exact: mean(a, 'exact'), top3: mean(a, 'top3'), o25: mean(a, 'o25'), o25hit: mean(a, 'o25hit'), htHit: mean(a, 'htHit') });
+  const summ = (a) => ({ n: a.length, rps: mean(a, 'rps'), ll: mean(a, 'll'), br: mean(a, 'br'), hit: mean(a, 'hit'), exact: mean(a, 'exact'), top3: mean(a, 'top3'), o25: mean(a, 'o25'), o25hit: mean(a, 'o25hit'), htHit: mean(a, 'htHit'),
+    bttsHit: mean(a, 'bttsHit'), exp: { hit: mean(a, 'pFav'), exact: mean(a, 'pExact'), top3: mean(a, 'pTop3'), o25hit: mean(a, 'pO25'), bttsHit: mean(a, 'pBtts'), htHit: mean(a, 'pHt') } });
   // kalibrasyon: model olasılık kovaları
   const bins = Array.from({ length: 10 }, () => ({ n: 0, p: 0, y: 0 }));
   for (const p of Object.values(last)) {
