@@ -143,7 +143,9 @@ async function piSync(date) {
   for (const slug of C.PI_SLUGS) await scan(slug, false);
   evs.sort((a, b) => a.ts - b.ts);
   let k = 0;
+  const before = {}; for (const [t, v] of Object.entries(P.teams)) before[t] = (v.h + v.a) / 2;
   for (const e of evs) { if (P.seen[e.id] || !isFinite(e.hg) || !isFinite(e.ag)) continue; PI.update(P, e.h, e.a, e.hg, e.ag, prior); P.seen[e.id] = 1; k++; }
+  if (k && P.n > k) piLearn(P, before, k);
   P.last = yest; P.updated = NOW.toISOString();
   wr('pi.json', P);
   log(`Pi-rating: ${k} yeni maç öğrenildi, toplam ${P.n}, takım ${Object.keys(P.teams).length}`);
@@ -151,6 +153,38 @@ async function piSync(date) {
   return P;
 }
 
+
+// ---------- öğrenme günlüğü (uygulamadaki "Ne öğrendi?" ekranı) ----------
+function learnPush(e) { const L = rd('log/learn.json', []); L.push(Object.assign({ t: NOW.toISOString() }, e)); wr('log/learn.json', L.slice(-200)); }
+function teamNames() { // takım id → ad (son 30 günün gün dosyalarından)
+  const N = {};
+  for (let i = 0; i < 30; i++) { const d = rd(`days/${addDays(ymd(NOW), -i)}.json`, null); if (!d) continue; for (const m of d.matches || []) { N[m.home.id] = m.home.name; N[m.away.id] = m.away.name; } }
+  return N;
+}
+function piLearn(P, before, k) {
+  const N = teamNames(), mv = [];
+  for (const [t, v] of Object.entries(P.teams)) if (N[t] && before[t] != null) { const d = (v.h + v.a) / 2 - before[t]; if (Math.abs(d) > 0.005) mv.push({ team: N[t], d: r4(d) }); }
+  mv.sort((a, b) => b.d - a.d);
+  learnPush({ kind: 'puan', k, total: P.n, up: mv.slice(0, 3), down: mv.slice(-3).reverse().filter((x) => x.d < 0) });
+}
+// İlk yarı skoru: ESPN skor tablosunda yoksa gol dakikalarından çıkar (45+x ilk yarı sayılır)
+function htFromScorers(sc, hid, aid) {
+  if (!sc || !sc.length) return [0, 0];
+  const h = [0, 0];
+  for (const g of sc) { const m = String(g.m || ''); const base = parseInt(m, 10); if (!isFinite(base)) return null; const first = base < 45 || (base === 45); if (!first) continue; if (String(g.t) === String(hid)) h[0]++; else if (String(g.t) === String(aid)) h[1]++; else return null; }
+  return h;
+}
+function backfillHT(RES) {
+  let k = 0;
+  for (const [fid, r] of Object.entries(RES)) {
+    if (r.ht || !r.ft || r.ft[0] == null) continue;
+    const d = rd(`days/${r.date}.json`, null), m = d && (d.matches || []).find((x) => String(x.fid) === String(fid)); if (!m) continue;
+    const ht = htFromScorers(r.scorers, m.home.id, m.away.id); if (!ht || ht[0] > r.ft[0] || ht[1] > r.ft[1]) continue;
+    r.ht = ht; r.htSrc = 'gol dakikası'; m.result = r; wr(`days/${r.date}.json`, d); k++;
+  }
+  if (k) log(`İlk yarı skoru gol dakikalarından tamamlandı: ${k} maç`);
+  return k;
+}
 // ---------- adımlar ----------
 const LGC = Object.fromEntries(C.LEAGUES.map((l) => [l.code, l]));
 function scorersFrom(fxs) {
@@ -277,13 +311,15 @@ async function resultsRun(state) {
   const due = Object.entries(state.fixtures || {}).filter(([, f]) => !f.scored && nowS - f.ts > 110 * 60);
   if (!due.length) { log('Sonuç beklenen maç yok.'); return false; }
   log('== Sonuçlar:', due.map(([id]) => id).join(','));
-  const RES = rd('log/results.json', {}), days = new Set(), seen = {};
+  const RES = rd('log/results.json', {}), days = new Set(), seen = {}, fresh = [];
   for (const [id, f] of due) {
     const L = LGC[f.league], d = f.date || ymd(new Date(f.ts * 1000)), key = L.code + d;
     if (!seen[key]) seen[key] = await API.scoreboard(L, addDays(d, -1), addDays(d, 1), ymd, hm);
     const x = seen[key].find((e) => e.fid === +id); if (!x) continue;
     if (!FIN.has(x.status) && !['PST', 'CANC'].includes(x.status)) continue;
-    RES[x.fid] = { ft: x.goals, ht: x.ht, status: x.status, date: x.date, scorers: x.scorers };
+    RES[x.fid] = { ft: x.goals, ht: x.ht || (FIN.has(x.status) ? htFromScorers(x.scorers, x.home.id, x.away.id) : null), status: x.status, date: x.date, scorers: x.scorers };
+    if (!x.ht && RES[x.fid].ht) RES[x.fid].htSrc = 'gol dakikası';
+    fresh.push(+x.fid);
     state.fixtures[id].scored = true; days.add(x.date);
   }
   wr('log/results.json', RES);
@@ -292,13 +328,28 @@ async function resultsRun(state) {
     for (const m of day.matches) if (RES[m.fid]) { m.result = RES[m.fid]; m.status = RES[m.fid].status; }
     wr(`days/${d}.json`, day);
   }
-  tune(); score();
+  const T0 = rd('tuning.json', null);
+  tune(); const P = score();
+  resultLearn(fresh, P, T0, rd('tuning.json', null));
   return true;
+}
+function resultLearn(fresh, P, T0, T1) {
+  if (!fresh.length || !P) return;
+  const rows = P.rows.filter((r) => fresh.includes(r.fid) && r.model);
+  if (!rows.length) return;
+  const avg = (k, f) => r4(rows.reduce((s, r) => s + (r[k] ? r[k][f] : 0), 0) / rows.length);
+  const sur = rows.slice().sort((a, b) => a.model.p - b.model.p)[0];
+  const e = { kind: 'sonuc', date: rows[0].date, n: rows.length, model: { rps: avg('model', 'rps'), hit: rows.filter((r) => r.model.hit).length }, market: { rps: avg('market', 'rps'), hit: rows.filter((r) => r.market && r.market.hit).length },
+    surprise: { match: sur.match, ft: sur.ft, p: r4(sur.model.p) }, cum: { n: P.total.model.n, model: P.total.model.rps, market: P.total.market.rps } };
+  if (!T1 || !T1.blend) e.tune = { wait: P.total.model.n, need: C.TUNE_MIN };
+  else e.tune = { from: T0 && T0.blend ? { blend: T0.blend, goalMult: T0.goalMult, homeMult: T0.homeMult } : { blend: C.DEFAULT_BLEND, goalMult: 1, homeMult: 1 }, to: { blend: T1.blend, goalMult: T1.goalMult, homeMult: T1.homeMult }, n: T1.n };
+  learnPush(e);
 }
 
 // ---------- başarı ölçümü ----------
 function score() {
   const PR = rd('log/predictions.json', []), RES = rd('log/results.json', {});
+  if (backfillHT(RES)) wr('log/results.json', RES);
   const last = {}; // maç başına son (başlama öncesi) sürüm
   for (const p of PR) { if (!last[p.fid] || p.t > last[p.fid].t) last[p.fid] = p; }
   const rows = [], agg = { model: [], market: [], elo: [] };
@@ -325,9 +376,11 @@ function score() {
     p.model.w.forEach((x, i) => { const b = bins[Math.min(9, Math.floor(x * 10))]; b.n++; b.p += x; b.y += i === o ? 1 : 0; });
   }
   const TU = rd('tuning.json', null), PIX = rd('pi.json', null);
-  wr('perf.json', { learn: { tuning: TU && { blend: TU.blend, goalMult: TU.goalMult, homeMult: TU.homeMult, n: TU.n, history: (TU.history || []).slice(-20) }, pi: PIX && { n: PIX.n, teams: Object.keys(PIX.teams).length, mae: PIX.n ? r4(PIX.err / PIX.n) : null } }, updated: NOW.toISOString(), total: { model: summ(agg.model), market: summ(agg.market), elo: summ(agg.elo) },
-    calib: bins.map((b) => (b.n ? { n: b.n, p: r4(b.p / b.n), y: r4(b.y / b.n) } : null)), rows: rows.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 300) });
+  const out = { learn: { tuning: TU && { blend: TU.blend, goalMult: TU.goalMult, homeMult: TU.homeMult, n: TU.n, history: (TU.history || []).slice(-20) }, pi: PIX && { n: PIX.n, teams: Object.keys(PIX.teams).length, mae: PIX.n ? r4(PIX.err / PIX.n) : null }, need: C.TUNE_MIN, log: rd('log/learn.json', []).slice(-40) }, updated: NOW.toISOString(), total: { model: summ(agg.model), market: summ(agg.market), elo: summ(agg.elo) },
+    calib: bins.map((b) => (b.n ? { n: b.n, p: r4(b.p / b.n), y: r4(b.y / b.n) } : null)), rows: rows.sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 300) };
+  wr('perf.json', out);
   log('Başarı:', JSON.stringify(summ(agg.model)), 'piyasa', JSON.stringify(summ(agg.market)));
+  return out;
 }
 
 // Öğrenme: harman ağırlıkları + gol/iç saha kalibrasyonu (geçmiş sonuçlara göre, önsel değere büzülerek)
@@ -388,7 +441,7 @@ function finish(day, state) {
     if (mode === 'morning' || (mode === 'auto' && (state.morning !== date || piOld))) { if (state.fixtures) { await resultsRun(state); wr('state.json', state); } await morning(date, state); }
     else if (mode === 'lineups') await lineupsRun(date, state);
     else if (mode === 'results') await resultsRun(state);
-    else if (mode === 'score') { tune(); score(); }
+    else if (mode === 'score') { tune(); let P = score(); if (P && !rd('log/learn.json', []).length && P.rows.length) { const d0 = P.rows[0].date; resultLearn(P.rows.filter((r) => r.date === d0).map((r) => r.fid), P, null, rd('tuning.json', null)); P = score(); } }
     else { // auto: önce sonuçlar, sonra kadrolar
       await resultsRun(state);
       if (state.date === date) await lineupsRun(date, state);
